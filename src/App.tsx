@@ -1,6 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
-import UploadPlaceholder from './pages/upload/UploadPlaceholder'
+import UploadPage from './pages/upload/UploadPage'
 import RunPlaceholder from './pages/run/RunPlaceholder'
 import ReviewPage from './pages/review/ReviewPage'
 import ParityPage from './pages/parity/ParityPage'
@@ -12,7 +12,7 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<UploadPlaceholder />} />
+          <Route path="/" element={<UploadPage />} />
           <Route path="/jobs/:jobId" element={<RunPlaceholder />} />
           <Route path="/jobs/:jobId/review" element={<ReviewPage />} />
           <Route path="/jobs/:jobId/parity" element={<ParityPage />} />
