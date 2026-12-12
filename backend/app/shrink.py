@@ -74,6 +74,8 @@ class _Checker:
             if len(expected) != len(batch):
                 return None
             run = run_python(self.code, path, self.settings)
+        if run.error is not None:
+            return None  # the port crashed on a candidate; a crash is not the mismatch we are shrinking
         result = compare(batch, expected, run.lines, run.error)
         per_record: list[list[Mismatch]] = [[] for _ in batch]
         for mismatch in result.mismatches:

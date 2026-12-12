@@ -1,15 +1,20 @@
 """Offline stand-in for Gemini, used when no API key is set and in tests.
 
-It reads the COBOL with simple patterns (rules, traps, input layout) and only knows
-how to port the bundled `samples/interest` program. Its first attempt there truncates
-instead of rounding, so the repair loop has something to fix.
+It reads the COBOL with simple patterns (rules, traps, input layout). It can only "port"
+the bundled samples, by returning their hand-written `reference.py`. Its first attempt
+drops ROUNDED (truncates instead), so the repair loop has something to fix; repair
+returns the reference. Any other program gets code that raises NotImplementedError.
+It is a demo and test fallback, not a translator.
 """
 
 from __future__ import annotations
 
 import re
 from decimal import Decimal
+from functools import cache
+from pathlib import Path
 
+from ..config import settings
 from .interface import Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
 
 TRAP_PATTERNS: list[tuple[str, str, str]] = [
@@ -22,22 +27,6 @@ TRAP_PATTERNS: list[tuple[str, str, str]] = [
 
 FIELD = re.compile(r'^\s*\d{2}\s+([A-Z0-9-]+)\s+PIC\s+([^\s.]+)', re.IGNORECASE)
 
-INTEREST_PY = """from decimal import Decimal, {rounding}
-
-
-def run(records):
-    out = []
-    for r in records:
-        account = r[0:7]
-        balance = Decimal(r[7:16]) / 100
-        rate = Decimal(r[16:21]) / 10000
-        value = (balance * rate / 12).quantize(Decimal('0.01'), rounding={rounding})
-        value = value % Decimal(10 ** 7)
-        sign = '-' if value < 0 else ' '
-        out.append(f'ACCOUNT={{account}};INTEREST={{sign}}{{abs(value):010.2f}}')
-    return out
-"""
-
 UNKNOWN_PY = """def run(records):
     raise NotImplementedError('The offline fake cannot port this program; set GEMINI_API_KEY.')
 """
@@ -48,6 +37,20 @@ def _pic_length(pic: str) -> int:
     for _symbol, count in re.findall(r'([X9AZ*+\-.,$B0/])(?:\((\d+)\))?', pic.upper()):
         length += int(count) if count else 1
     return length
+
+
+@cache
+def _references(samples_dir: Path) -> dict[str, str]:
+    found: dict[str, str] = {}
+    for folder in sorted(samples_dir.iterdir()) if samples_dir.exists() else []:
+        program, reference = folder / 'program.cbl', folder / 'reference.py'
+        if program.exists() and reference.exists():
+            found[_program_id(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
+    return found
+
+
+def _first_try(code: str) -> str:
+    return code.replace('rounded=True', 'rounded=False')
 
 
 def _program_id(source: str) -> str:
@@ -92,22 +95,22 @@ class FakeModernizer:
             elif in_fd:
                 match = FIELD.match(line)
                 if match:
-                    length = _pic_length(match.group(2))
+                    length = _pic_length(match.group(2)) + (1 if 'SEPARATE' in upper else 0)
                     layout.append(InputField(match.group(1).upper(), offset, length, match.group(2)))
                     offset += length
         return Analysis(rules=rules, traps=traps, input_layout=layout, usage=_usage(900))
 
     def translate(self, cobol_source: str, analysis: Analysis) -> Translation:
-        if _program_id(cobol_source) == 'INTCALC':
-            return Translation(INTEREST_PY.format(rounding='ROUND_DOWN'), _usage(1800))
-        return Translation(UNKNOWN_PY, _usage(1200))
+        reference = _references(settings.samples_dir).get(_program_id(cobol_source))
+        if reference is None:
+            return Translation(UNKNOWN_PY, _usage(1200))
+        return Translation(_first_try(reference), _usage(1800))
 
     def repair(
         self, cobol_source: str, analysis: Analysis, previous_code: str, mismatches: list[Mismatch]
     ) -> Translation:
-        if _program_id(cobol_source) == 'INTCALC':
-            return Translation(INTEREST_PY.format(rounding='ROUND_HALF_UP'), _usage(2400))
-        return Translation(previous_code, _usage(1500))
+        reference = _references(settings.samples_dir).get(_program_id(cobol_source))
+        return Translation(reference if reference is not None else previous_code, _usage(2400))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self.translate(cobol_source, Analysis(rules=[], traps=[]))

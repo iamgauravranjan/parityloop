@@ -1,6 +1,6 @@
 import pytest
 
-from app.ai.fake import INTEREST_PY, FakeModernizer
+from app.ai.fake import FakeModernizer
 from app.config import settings
 from app.parity import compare
 from app.pipeline import cobol_outputs
@@ -25,7 +25,9 @@ def test_shrunk_records_still_fail_and_are_simpler():
     input_path = SAMPLE / 'input.txt'
     records = input_path.read_text(encoding='utf-8').split('\n')[:-1]
     expected = cobol_outputs(source, input_path, settings)
-    wrong = INTEREST_PY.format(rounding='ROUND_DOWN')
+    layout_and_code = FakeModernizer()
+    wrong = layout_and_code.translate(source, layout_and_code.analyze(source)).python_code
+    assert 'rounded=False' in wrong
     run = run_python(wrong, input_path, settings)
     result = compare(records, expected, run.lines, run.error)
     assert not result.passed
