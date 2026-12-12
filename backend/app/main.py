@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, File, Request, UploadFile
@@ -15,7 +16,10 @@ from .config import settings
 from .errors import ApiError
 from .evaluation import load_latest
 from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
+from .parity import compare
 from .pipeline import run_job
+from .runners.python import run_python
+from .runs import run_files
 from .store import JobStore
 from .validation import check_cobol, check_records
 
@@ -24,12 +28,12 @@ logging.basicConfig(level=logging.INFO)
 app = FastAPI(title='ParityLoop API', version='1.0.0')
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','),
     allow_methods=['GET', 'POST'],
     allow_headers=['Content-Type'],
 )
 
-store = JobStore()
+store = JobStore(settings.work_dir / 'jobs.json')
 workers = ThreadPoolExecutor(max_workers=settings.max_active_jobs)
 
 
@@ -67,13 +71,36 @@ async def get_job(job_id: str) -> JSONResponse:
     return JSONResponse(dump(store.get(job_id)))
 
 
+def check_edit(job_id: str, code: str) -> None:
+    """Refuses an edit unless it gives the COBOL outputs on every saved test input."""
+    files = run_files(job_id, settings)
+    if not files.exists():
+        raise ApiError(
+            'INVALID_INPUT', 'The test inputs for this run are no longer on the server, so edits cannot be checked.'
+        )
+    records = files.records()
+    run = run_python(code, files.input_path, settings)
+    result = compare(records, files.expected(), run.lines, run.error)
+    if result.passed:
+        return
+    first = result.parity.failures[0]
+    raise ApiError(
+        'INVALID_INPUT',
+        f'Your edit gives different outputs on {result.parity.records - result.parity.matched} of '
+        f'{result.parity.records} test inputs (record {first.record}, {first.field}: '
+        f'expected {first.expected}, got {first.got}). The edit was not saved.',
+    )
+
+
 @app.post('/api/v1/jobs/{job_id}/review')
-async def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
+def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
     job = store.get(job_id)
     if job.status != 'done':
         raise ApiError('INVALID_INPUT', 'Only a finished run can be reviewed.')
-    if body.decision == 'edit' and not (body.edited_code or '').strip():
-        raise ApiError('INVALID_INPUT', 'An edit decision needs the edited code.')
+    if body.decision == 'edit':
+        if not (body.edited_code or '').strip():
+            raise ApiError('INVALID_INPUT', 'An edit decision needs the edited code.')
+        check_edit(job_id, body.edited_code or '')
     states = {'accept': 'accepted', 'edit': 'edited', 'reject': 'rejected'}
 
     def decide(j: Job) -> None:

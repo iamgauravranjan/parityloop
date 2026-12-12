@@ -1,16 +1,12 @@
 """End-to-end API tests with the offline fake AI and the real GnuCOBOL compiler."""
 
-import os
 import time
 
 import pytest
+from fastapi.testclient import TestClient
 
-os.environ['PARITYLOOP_AI'] = 'fake'
-
-from fastapi.testclient import TestClient  # noqa: E402
-
-from app.config import settings  # noqa: E402
-from app.main import app  # noqa: E402
+from app.config import settings
+from app.main import app
 
 client = TestClient(app)
 SAMPLE = settings.samples_dir / 'interest'
@@ -57,9 +53,18 @@ def test_job_repairs_until_outputs_match_then_review():
     assert any(t['type'] == 'ROUNDED' for t in job['traps'])
     assert 'def run' in job['python_code']
 
-    edited = client.post(f'/api/v1/jobs/{job["job_id"]}/review', json={'decision': 'edit', 'edited_code': 'x = 1'})
+    review = f'/api/v1/jobs/{job["job_id"]}/review'
+    broken = client.post(review, json={'decision': 'edit', 'edited_code': 'def run(records):\n    return []\n'})
+    assert_error(broken, 400, 'INVALID_INPUT')
+    assert 'different outputs on 200 of 200' in broken.json()['error']['message']
+    wrong = job['attempts'][0]['python_code']  # attempt 1 truncated instead of rounding
+    assert_error(client.post(review, json={'decision': 'edit', 'edited_code': wrong}), 400, 'INVALID_INPUT')
+    assert client.get(f'/api/v1/jobs/{job["job_id"]}').json()['review'] == {'state': 'pending'}
+
+    good = job['python_code'] + '\n# reviewed by a human\n'
+    edited = client.post(review, json={'decision': 'edit', 'edited_code': good})
     assert edited.status_code == 200
-    assert edited.json()['review'] == {'state': 'edited', 'edited_code': 'x = 1'}
+    assert edited.json()['review'] == {'state': 'edited', 'edited_code': good}
     rejected = client.post(f'/api/v1/jobs/{job["job_id"]}/review', json={'decision': 'reject'})
     assert rejected.json()['review']['state'] == 'rejected'
 
