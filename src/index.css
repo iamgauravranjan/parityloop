@@ -1,1 +1,5 @@
 @import "tailwindcss";
+
+.code-highlight-line {
+  background-color: rgba(250, 204, 21, 0.25);
+}
