@@ -57,9 +57,21 @@ backend\.venv\Scripts\ruff check backend
 
 See the docstring in `app/ai/interface.py`. In short: COBOL reads `INFILE` (line sequential, fixed width), and both COBOL and Python print one `FIELD=VALUE;FIELD=VALUE` line per record. The generated Python defines `run(records) -> list[str]`.
 
-## Who owns what
+## Gemini
 
-- Ankit: `main.py`, `config.py`, `errors.py`, `models.py`, `store.py`, `validation.py`, `pipeline.py`, `parity.py`, `evaluation.py`, `runners/`, `ai/interface.py`, `ai/__init__.py`, `ai/fake.py`, tests other than the ones below.
-- P2: `ai/gemini.py`, `ai/prompts.py`, `runtime/cobol_decimal.py`, the extra `samples/`, `tests/test_cobol_decimal.py`, `tests/test_gemini_live.py`, `Dockerfile`, `docs/DEPLOY.md`.
+`app/ai/gemini.py` implements the Modernizer protocol with the google-genai SDK: JSON
+responses with a schema, 3 tries with backoff on 429/5xx, and cost from a dated price
+table (`PRICES`, list prices checked 2026-12-13; update it when Google changes them).
+Prompts are in `app/ai/prompts.py`; the porting prompt includes the `cobol_decimal`
+docstring, so the two stay in step.
 
-Generated Python runs in a separate process with a time limit. That stops crashes and endless loops but is not a security sandbox: only upload open-source or synthetic code.
+## cobol_decimal
+
+`app/runtime/cobol_decimal.py` is the only non-stdlib module generated code may import.
+`tests/test_cobol_decimal.py` checks it character for character against GnuCOBOL output.
+
+## Samples
+
+`samples/<name>/program.cbl`, `input.txt` (from `python samples/make_inputs.py`) and a
+hand-written `reference.py`. `tests/test_samples.py` checks every reference against
+GnuCOBOL. Keep code within column 72: fixed-format COBOL ignores columns 73 to 80.

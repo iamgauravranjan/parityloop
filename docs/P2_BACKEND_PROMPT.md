@@ -1,3 +1,6 @@
+> **Done, do not run.** Everything this prompt asked for (Gemini modernizer, prompts, `cobol_decimal`,
+> samples, Dockerfile, deploy guide) was built on `ankit/backend-core` on 2026-12-13. Kept for the record.
+
 # Prompt for P2's AI assistant: ParityLoop backend, Gemini half
 
 Copy everything below the line into your AI coding assistant, run from your clone of the repo.
