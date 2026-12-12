@@ -41,9 +41,17 @@ Runs the one-shot baseline and the full ParityLoop over every folder in `samples
 ## Tests and lint
 
 ```
-npm run test:backend
+npm run test:backend          # pytest, uses a temporary work folder
+npm run test:e2e:api          # Playwright against the real backend (ports 8001 and 5174)
 backend\.venv\Scripts\ruff check backend
 ```
+
+## Behaviour worth knowing
+
+- Jobs are saved to `.work/jobs.json` and survive a restart. A run that was in progress when the server stopped comes back as failed (`TIMEOUT`, "upload again").
+- Each job keeps its input records and COBOL outputs in `.work/runs/<job_id>/`.
+- When an attempt fails, up to 3 failing records are shrunk: numeric input fields get simpler values while COBOL and Python still disagree. Repair sees those minimal cases first, and the Parity page marks them as shrunk.
+- An "edit" review is saved only if the edited code gives the COBOL outputs on every saved test input. Otherwise the request fails with `INVALID_INPUT` and names the first mismatch.
 
 ## Program I/O convention
 
