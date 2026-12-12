@@ -100,6 +100,7 @@ export default function ReviewPage({ onEdit }: ReviewPageProps) {
               return (
                 <button
                   key={rule.id}
+                  data-testid={`rule-${rule.id}`}
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setSelectedRuleId(rule.id)}
