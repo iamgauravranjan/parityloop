@@ -92,3 +92,18 @@ def test_unknown_job_and_bad_review():
 def test_latest_evaluation_shape():
     body = client.get('/api/v1/evaluations/latest').json()
     assert isinstance(body['runs'], list)
+
+
+def test_published_evaluation_is_the_fallback(tmp_path):
+    from app.evaluation import load_latest, main
+
+    published = tmp_path / 'published.json'
+    published.write_text(
+        '{"runs": [{"name": "ParityLoop", "parity_percent": "100.0", "failing_cases": 0, '
+        '"seconds": 1.0, "tokens": 1, "cost_usd": "0.0001"}]}',
+        encoding='utf-8',
+    )
+    empty = type(settings)(**{**vars(settings), 'work_dir': tmp_path / 'none'})
+    assert load_latest(empty, published).runs[0].name == 'ParityLoop'
+    assert load_latest(empty, tmp_path / 'missing.json').runs == []
+    assert main(['--publish']) == 2  # tests run with the offline fake

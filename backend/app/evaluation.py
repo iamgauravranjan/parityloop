@@ -1,12 +1,16 @@
 """Baseline (one-shot) versus ParityLoop (analyze + repair loop) over backend/samples.
 
-Run it with:  python -m app.evaluation   (from backend/)
+Run it with:  python -m app.evaluation [--publish]   (from backend/)
 The result is saved to .work/evaluation.json and served by GET /api/v1/evaluations/latest.
+--publish also writes results/evaluation.json (committed), which is served when .work has
+none, for example in a fresh container. Results from the offline fake are never published.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
+import sys
 import time
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -14,7 +18,7 @@ from pathlib import Path
 
 from .ai import get_modernizer
 from .ai.interface import Modernizer
-from .config import Settings, settings
+from .config import BACKEND_DIR, Settings, settings
 from .models import EvalRow, Evaluation
 from .parity import compare
 from .pipeline import cobol_outputs, money, repair_loop
@@ -46,11 +50,14 @@ def result_path(cfg: Settings) -> Path:
     return cfg.work_dir / 'evaluation.json'
 
 
-def load_latest(cfg: Settings = settings) -> Evaluation:
-    path = result_path(cfg)
-    if not path.exists():
-        return Evaluation(runs=[])
-    return Evaluation.model_validate_json(path.read_text(encoding='utf-8'))
+PUBLISHED = BACKEND_DIR / 'results' / 'evaluation.json'
+
+
+def load_latest(cfg: Settings = settings, published: Path = PUBLISHED) -> Evaluation:
+    for path in (result_path(cfg), published):
+        if path.exists():
+            return Evaluation.model_validate_json(path.read_text(encoding='utf-8'))
+    return Evaluation(runs=[])
 
 
 def evaluate(modernizer: Modernizer | None = None, cfg: Settings = settings) -> Evaluation:
@@ -88,5 +95,22 @@ def evaluate(modernizer: Modernizer | None = None, cfg: Settings = settings) -> 
     return evaluation
 
 
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--publish', action='store_true', help='also write results/evaluation.json')
+    args = parser.parse_args(argv)
+    modernizer = get_modernizer()
+    if args.publish and 'fake' in modernizer.model_name:
+        print('Refusing to publish results from the offline fake. Set GEMINI_API_KEY.', file=sys.stderr)
+        return 2
+    evaluation = evaluate(modernizer)
+    print(json.dumps(evaluation.model_dump(), indent=2))
+    if args.publish:
+        PUBLISHED.parent.mkdir(exist_ok=True)
+        PUBLISHED.write_text(evaluation.model_dump_json(indent=2), encoding='utf-8')
+        print(f'Published to {PUBLISHED}')
+    return 0
+
+
 if __name__ == '__main__':
-    print(json.dumps(evaluate().model_dump(), indent=2))
+    raise SystemExit(main())
