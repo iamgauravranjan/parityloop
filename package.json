@@ -12,7 +12,8 @@
     "gen:types": "npx --yes openapi-typescript contract/openapi.yaml -o src/api/types.ts",
     "dev:api": "vite --mode api",
     "backend": "cd backend && .venv\\Scripts\\uvicorn app.main:app --reload --port 8000",
-    "test:backend": "cd backend && .venv\\Scripts\\python -m pytest -q"
+    "test:backend": "cd backend && .venv\\Scripts\\python -m pytest -q",
+    "test:e2e:api": "playwright test --config playwright.api.config.ts"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
