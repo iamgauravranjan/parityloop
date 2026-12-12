@@ -1,0 +1,88 @@
+import type { z } from 'zod'
+import { apiErrorSchema, evaluationSchema, jobCreatedSchema, jobSchema } from './schemas'
+import type { Evaluation, Job, JobCreated } from './schemas'
+
+export class ApiRequestError extends Error {
+  code: string
+  retryable: boolean
+  status: number
+
+  constructor(code: string, message: string, retryable: boolean, status: number) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.code = code
+    this.retryable = retryable
+    this.status = status
+  }
+}
+
+function baseUrl(): string {
+  return (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
+}
+
+async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(baseUrl() + path, init)
+  } catch {
+    throw new ApiRequestError('NETWORK_ERROR', 'Cannot reach the server.', true, 0)
+  }
+
+  const body: unknown = await res.json().catch(() => null)
+
+  if (!res.ok) {
+    const err = apiErrorSchema.safeParse(body)
+    if (err.success) {
+      throw new ApiRequestError(
+        err.data.error.code,
+        err.data.error.message,
+        err.data.error.retryable,
+        res.status,
+      )
+    }
+    throw new ApiRequestError(
+      'UNKNOWN_ERROR',
+      `Request failed with status ${res.status}.`,
+      false,
+      res.status,
+    )
+  }
+
+  const parsed = schema.safeParse(body)
+  if (!parsed.success) {
+    throw new ApiRequestError(
+      'CONTRACT_MISMATCH',
+      'The server response does not match the API contract.',
+      false,
+      res.status,
+    )
+  }
+  return parsed.data
+}
+
+export function createJob(cobolFile: File, inputFile: File): Promise<JobCreated> {
+  const form = new FormData()
+  form.append('cobol_file', cobolFile)
+  form.append('input_file', inputFile)
+  return request('/api/v1/jobs', jobCreatedSchema, { method: 'POST', body: form })
+}
+
+export function getJob(jobId: string): Promise<Job> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}`, jobSchema)
+}
+
+export function reviewJob(
+  jobId: string,
+  decision: 'accept' | 'edit' | 'reject',
+  editedCode?: string,
+): Promise<Job> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/review`, jobSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ decision, edited_code: editedCode }),
+  })
+}
+
+export function getLatestEvaluation(): Promise<Evaluation> {
+  return request('/api/v1/evaluations/latest', evaluationSchema)
+}

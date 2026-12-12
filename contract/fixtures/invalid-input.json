@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "The input file has records with the wrong width starting at line 12.",
+    "retryable": false
+  }
+}

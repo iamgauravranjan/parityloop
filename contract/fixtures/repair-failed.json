@@ -1,0 +1,32 @@
+{
+  "job_id": "j_repair_failed",
+  "status": "done",
+  "created_at": "2026-12-12T10:10:00Z",
+  "model": "TBD-by-backend",
+  "cobol_source": "IDENTIFICATION DIVISION.\nPROGRAM-ID. INTCALC.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 BALANCE PIC S9(7)V99 COMP-3.\n01 RATE PIC 9V9999.\n01 INTEREST PIC S9(7)V99.\nPROCEDURE DIVISION.\n    COMPUTE INTEREST ROUNDED = BALANCE * RATE / 12.\n    STOP RUN.",
+  "python_code": "from cobol_decimal import D, compute\n\ndef interest(balance, rate):\n    return compute(D(balance) * D(rate) / 12, places=2)",
+  "rules": [
+    { "id": "r1", "text": "Monthly interest is balance times annual rate divided by 12", "cobol_lines": [9], "needs_review": false },
+    { "id": "r2", "text": "The result is rounded to 2 decimals (ROUNDED)", "cobol_lines": [9], "needs_review": true, "reason": "Rounding mode differs from the port on boundary values" },
+    { "id": "r3", "text": "Balance is a packed decimal with 2 decimals", "cobol_lines": [5], "needs_review": true, "reason": "Packed-decimal sign handling could not be verified on generated inputs" }
+  ],
+  "traps": [
+    { "line": 9, "type": "ROUNDED", "severity": "high" },
+    { "line": 5, "type": "COMP-3", "severity": "medium" }
+  ],
+  "parity": {
+    "records": 500,
+    "matched": 497,
+    "failures": [
+      { "record": 12, "field": "interest", "expected": "10.25", "got": "10.26", "shrunk": true },
+      { "record": 207, "field": "interest", "expected": "99999.99", "got": "SIZE ERROR", "shrunk": false },
+      { "record": 431, "field": "interest", "expected": "0.05", "got": "0.04", "shrunk": false }
+    ]
+  },
+  "attempts": [
+    { "n": 1, "status": "failed", "tokens": 1790, "seconds": 4.0, "cost_usd": "0.0030", "python_code": "def interest(balance, rate):\n    return round(float(balance) * float(rate) / 12, 2)" },
+    { "n": 2, "status": "failed", "tokens": 2380, "seconds": 5.3, "cost_usd": "0.0040", "python_code": "from cobol_decimal import D, compute\n\ndef interest(balance, rate):\n    return compute(D(balance) * D(rate) / 12, places=2)" },
+    { "n": 3, "status": "failed", "tokens": 2450, "seconds": 5.9, "cost_usd": "0.0042", "python_code": "from cobol_decimal import D, compute\n\ndef interest(balance, rate):\n    return compute(D(balance) * D(rate) / 12, places=2)" }
+  ],
+  "review": { "state": "pending", "edited_code": null }
+}

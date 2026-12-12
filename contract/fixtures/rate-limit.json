@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "GEMINI_RATE_LIMIT",
+    "message": "Gemini rate limit reached. You can retry in about 30 seconds.",
+    "retryable": true
+  }
+}
