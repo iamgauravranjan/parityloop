@@ -7,6 +7,7 @@ type CodePanelProps = {
   highlightLines?: number[]
   readOnly?: boolean
   height?: string
+  onChange?: (code: string) => void
 }
 
 type MonacoEditorInstance = Parameters<OnMount>[0]
@@ -35,6 +36,7 @@ export default function CodePanel({
   highlightLines = [],
   readOnly = true,
   height = '400px',
+  onChange,
 }: CodePanelProps) {
   const editorRef = useRef<MonacoEditorInstance | null>(null)
   const monacoRef = useRef<MonacoApi | null>(null)
@@ -80,6 +82,7 @@ export default function CodePanel({
       height={height}
       beforeMount={beforeMount}
       onMount={onMount}
+      onChange={(value) => onChange?.(value ?? '')}
       options={{ lineNumbers: 'on', minimap: { enabled: false }, readOnly }}
     />
   )

@@ -9,15 +9,28 @@ const severityClasses: Record<components['schemas']['Trap']['severity'], string>
   high: 'bg-red-100 text-red-800',
 }
 
-export default function ReviewPage() {
+type ReviewPageProps = {
+  onEdit?: (code: string) => void
+}
+
+export default function ReviewPage({ onEdit }: ReviewPageProps) {
   const job = sampleJob
   const rules = job.rules ?? []
   const traps = job.traps ?? []
+  const [pythonCode, setPythonCode] = useState(job.python_code ?? '')
+  const [editedCode, setEditedCode] = useState(job.python_code ?? '')
+  const [isEditing, setIsEditing] = useState(false)
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null)
   const selectedRule = rules.find((rule) => rule.id === selectedRuleId)
+  const rulesNeedingReview = rules.filter((rule) => rule.needs_review)
 
   return (
     <div className="space-y-8">
+      {rulesNeedingReview.length > 0 && (
+        <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-yellow-900">
+          This job has rules that need review: {rulesNeedingReview.length}
+        </div>
+      )}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">COBOL</h2>
@@ -30,8 +43,49 @@ export default function ReviewPage() {
           />
         </div>
         <div className="space-y-2">
-          <h2 className="text-lg font-semibold">Python</h2>
-          <CodePanel language="python" code={job.python_code ?? ''} readOnly height="360px" />
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">Python</h2>
+            {isEditing ? (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPythonCode(editedCode)
+                    setIsEditing(false)
+                    onEdit?.(editedCode)
+                  }}
+                  className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                >
+                  Submit edit
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(false)}
+                  className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditedCode(pythonCode)
+                  setIsEditing(true)
+                }}
+                className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50"
+              >
+                Edit Python
+              </button>
+            )}
+          </div>
+          <CodePanel
+            language="python"
+            code={isEditing ? editedCode : pythonCode}
+            readOnly={!isEditing}
+            onChange={setEditedCode}
+            height="360px"
+          />
         </div>
       </section>
 
