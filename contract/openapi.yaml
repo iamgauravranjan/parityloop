@@ -1,0 +1,199 @@
+openapi: 3.0.3
+info:
+  title: ParityLoop API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+paths:
+  /api/v1/jobs:
+    post:
+      summary: Upload a COBOL module and an input file, start a run
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [cobol_file, input_file]
+              properties:
+                cobol_file: { type: string, format: binary }
+                input_file: { type: string, format: binary }
+      responses:
+        "202":
+          description: Job accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobCreated" }
+        "400": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}:
+    get:
+      summary: Get job status and results
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/review:
+    post:
+      summary: Accept, edit or reject the result
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReviewRequest" }
+      responses:
+        "200":
+          description: Updated job
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/evaluations/latest:
+    get:
+      summary: Baseline versus ParityLoop results
+      responses:
+        "200":
+          description: Latest evaluation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Evaluation" }
+components:
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ApiError" }
+  schemas:
+    ApiError:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retryable]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_INPUT, COMPILE_ERROR, GEMINI_RATE_LIMIT, GEMINI_UNAVAILABLE, TIMEOUT, NOT_FOUND]
+            message: { type: string }
+            retryable: { type: boolean }
+    JobCreated:
+      type: object
+      required: [job_id, status]
+      properties:
+        job_id: { type: string }
+        status: { $ref: "#/components/schemas/JobStatus" }
+    JobStatus:
+      type: string
+      enum: [queued, running, done, failed]
+    Rule:
+      type: object
+      required: [id, text, cobol_lines, needs_review]
+      properties:
+        id: { type: string }
+        text: { type: string }
+        cobol_lines:
+          type: array
+          items: { type: integer }
+        needs_review: { type: boolean }
+        reason: { type: string, nullable: true }
+    Trap:
+      type: object
+      required: [line, type, severity]
+      properties:
+        line: { type: integer }
+        type: { type: string }
+        severity: { type: string, enum: [low, medium, high] }
+    Failure:
+      type: object
+      required: [record, field, expected, got, shrunk]
+      properties:
+        record: { type: integer }
+        field: { type: string }
+        expected: { type: string }
+        got: { type: string }
+        shrunk: { type: boolean }
+    Parity:
+      type: object
+      required: [records, matched, failures]
+      properties:
+        records: { type: integer }
+        matched: { type: integer }
+        failures:
+          type: array
+          items: { $ref: "#/components/schemas/Failure" }
+    Attempt:
+      type: object
+      required: [n, status, tokens, seconds, cost_usd]
+      properties:
+        n: { type: integer }
+        status: { type: string, enum: [passed, failed] }
+        tokens: { type: integer }
+        seconds: { type: number }
+        cost_usd: { type: string }
+        python_code: { type: string }
+    Review:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [pending, accepted, edited, rejected] }
+        edited_code: { type: string, nullable: true }
+    ReviewRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [accept, edit, reject] }
+        edited_code: { type: string }
+    Job:
+      type: object
+      required: [job_id, status]
+      properties:
+        job_id: { type: string }
+        status: { $ref: "#/components/schemas/JobStatus" }
+        created_at: { type: string, format: date-time }
+        model: { type: string }
+        cobol_source: { type: string }
+        python_code: { type: string }
+        rules:
+          type: array
+          items: { $ref: "#/components/schemas/Rule" }
+        traps:
+          type: array
+          items: { $ref: "#/components/schemas/Trap" }
+        parity: { $ref: "#/components/schemas/Parity" }
+        attempts:
+          type: array
+          items: { $ref: "#/components/schemas/Attempt" }
+        review: { $ref: "#/components/schemas/Review" }
+        error: { $ref: "#/components/schemas/ApiError" }
+    EvalRow:
+      type: object
+      required: [name, parity_percent, failing_cases, seconds, tokens, cost_usd]
+      properties:
+        name: { type: string }
+        parity_percent: { type: string }
+        failing_cases: { type: integer }
+        seconds: { type: number }
+        tokens: { type: integer }
+        cost_usd: { type: string }
+    Evaluation:
+      type: object
+      required: [runs]
+      properties:
+        runs:
+          type: array
+          items: { $ref: "#/components/schemas/EvalRow" }
