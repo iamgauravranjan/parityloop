@@ -1,24 +1,24 @@
-import { ApiRequestError } from "../api/client";
+import { ApiRequestError } from '../api/client'
 
 const hints: Record<string, string> = {
-  INVALID_INPUT: "Check the input file format and upload it again.",
-  COMPILE_ERROR: "The COBOL file did not compile. Fix it and upload again.",
-  GEMINI_RATE_LIMIT: "The AI service is busy. Wait a moment and retry.",
-  GEMINI_UNAVAILABLE: "The AI service is unavailable right now. Try again soon.",
-  TIMEOUT: "The run took too long. Try a smaller input file.",
-  NOT_FOUND: "We could not find that job.",
-  NETWORK_ERROR: "Cannot reach the server. Check that the backend is running.",
-  CONTRACT_MISMATCH: "The server sent data in an unexpected format.",
-};
+  INVALID_INPUT: 'Check the input file format and upload it again.',
+  COMPILE_ERROR: 'The COBOL file did not compile. Fix it and upload again.',
+  GEMINI_RATE_LIMIT: 'The AI service is busy. Wait a moment and retry.',
+  GEMINI_UNAVAILABLE: 'The AI service is unavailable right now. Try again soon.',
+  TIMEOUT: 'The run took too long. Try a smaller input file.',
+  NOT_FOUND: 'We could not find that job.',
+  NETWORK_ERROR: 'Cannot reach the server. Check that the backend is running.',
+  CONTRACT_MISMATCH: 'The server sent data in an unexpected format.',
+}
 
-type Props = { error: unknown; onRetry?: () => void };
+type Props = { error: unknown; onRetry?: () => void }
 
 export function ErrorState({ error, onRetry }: Props) {
-  const known = error instanceof ApiRequestError;
-  const code = known ? error.code : "UNKNOWN_ERROR";
-  const message = known ? error.message : "Something went wrong.";
-  const hint = hints[code];
-  const canRetry = Boolean(onRetry) && (known ? error.retryable : true);
+  const known = error instanceof ApiRequestError
+  const code = known ? error.code : 'UNKNOWN_ERROR'
+  const message = known ? error.message : 'Something went wrong.'
+  const hint = hints[code]
+  const canRetry = Boolean(onRetry) && (known ? error.retryable : true)
 
   return (
     <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
@@ -35,5 +35,5 @@ export function ErrorState({ error, onRetry }: Props) {
         </button>
       ) : null}
     </div>
-  );
+  )
 }

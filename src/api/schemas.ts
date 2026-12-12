@@ -1,21 +1,21 @@
-import { z } from "zod";
+import { z } from 'zod'
 
 export const apiErrorSchema = z.object({
   error: z.object({
     code: z.enum([
-      "INVALID_INPUT",
-      "COMPILE_ERROR",
-      "GEMINI_RATE_LIMIT",
-      "GEMINI_UNAVAILABLE",
-      "TIMEOUT",
-      "NOT_FOUND",
+      'INVALID_INPUT',
+      'COMPILE_ERROR',
+      'GEMINI_RATE_LIMIT',
+      'GEMINI_UNAVAILABLE',
+      'TIMEOUT',
+      'NOT_FOUND',
     ]),
     message: z.string(),
     retryable: z.boolean(),
   }),
-});
+})
 
-export const jobStatusSchema = z.enum(["queued", "running", "done", "failed"]);
+export const jobStatusSchema = z.enum(['queued', 'running', 'done', 'failed'])
 
 export const ruleSchema = z.object({
   id: z.string(),
@@ -23,13 +23,13 @@ export const ruleSchema = z.object({
   cobol_lines: z.array(z.number().int()),
   needs_review: z.boolean(),
   reason: z.string().nullable().optional(),
-});
+})
 
 export const trapSchema = z.object({
   line: z.number().int(),
   type: z.string(),
-  severity: z.enum(["low", "medium", "high"]),
-});
+  severity: z.enum(['low', 'medium', 'high']),
+})
 
 export const failureSchema = z.object({
   record: z.number().int(),
@@ -37,27 +37,27 @@ export const failureSchema = z.object({
   expected: z.string(),
   got: z.string(),
   shrunk: z.boolean(),
-});
+})
 
 export const paritySchema = z.object({
   records: z.number().int(),
   matched: z.number().int(),
   failures: z.array(failureSchema),
-});
+})
 
 export const attemptSchema = z.object({
   n: z.number().int(),
-  status: z.enum(["passed", "failed"]),
+  status: z.enum(['passed', 'failed']),
   tokens: z.number().int(),
   seconds: z.number(),
   cost_usd: z.string(),
   python_code: z.string().optional(),
-});
+})
 
 export const reviewSchema = z.object({
-  state: z.enum(["pending", "accepted", "edited", "rejected"]),
+  state: z.enum(['pending', 'accepted', 'edited', 'rejected']),
   edited_code: z.string().nullable().optional(),
-});
+})
 
 export const jobSchema = z.object({
   job_id: z.string(),
@@ -72,12 +72,12 @@ export const jobSchema = z.object({
   attempts: z.array(attemptSchema).optional(),
   review: reviewSchema.optional(),
   error: apiErrorSchema.optional(),
-});
+})
 
 export const jobCreatedSchema = z.object({
   job_id: z.string(),
   status: jobStatusSchema,
-});
+})
 
 export const evalRowSchema = z.object({
   name: z.string(),
@@ -86,21 +86,21 @@ export const evalRowSchema = z.object({
   seconds: z.number(),
   tokens: z.number().int(),
   cost_usd: z.string(),
-});
+})
 
 export const evaluationSchema = z.object({
   runs: z.array(evalRowSchema),
-});
+})
 
-export type ApiErrorBody = z.infer<typeof apiErrorSchema>;
-export type JobStatus = z.infer<typeof jobStatusSchema>;
-export type Rule = z.infer<typeof ruleSchema>;
-export type Trap = z.infer<typeof trapSchema>;
-export type Failure = z.infer<typeof failureSchema>;
-export type Parity = z.infer<typeof paritySchema>;
-export type Attempt = z.infer<typeof attemptSchema>;
-export type Review = z.infer<typeof reviewSchema>;
-export type Job = z.infer<typeof jobSchema>;
-export type JobCreated = z.infer<typeof jobCreatedSchema>;
-export type EvalRow = z.infer<typeof evalRowSchema>;
-export type Evaluation = z.infer<typeof evaluationSchema>;
+export type ApiErrorBody = z.infer<typeof apiErrorSchema>
+export type JobStatus = z.infer<typeof jobStatusSchema>
+export type Rule = z.infer<typeof ruleSchema>
+export type Trap = z.infer<typeof trapSchema>
+export type Failure = z.infer<typeof failureSchema>
+export type Parity = z.infer<typeof paritySchema>
+export type Attempt = z.infer<typeof attemptSchema>
+export type Review = z.infer<typeof reviewSchema>
+export type Job = z.infer<typeof jobSchema>
+export type JobCreated = z.infer<typeof jobCreatedSchema>
+export type EvalRow = z.infer<typeof evalRowSchema>
+export type Evaluation = z.infer<typeof evaluationSchema>

@@ -1,4 +1,4 @@
-type Props = { title: string; hint?: string };
+type Props = { title: string; hint?: string }
 
 export function EmptyState({ title, hint }: Props) {
   return (
@@ -6,5 +6,5 @@ export function EmptyState({ title, hint }: Props) {
       <p className="font-medium">{title}</p>
       {hint ? <p className="mt-1 text-sm">{hint}</p> : null}
     </div>
-  );
+  )
 }

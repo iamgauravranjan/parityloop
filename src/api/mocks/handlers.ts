@@ -1,114 +1,114 @@
-import { delay, http, HttpResponse } from "msw";
-import success from "../../../contract/fixtures/success.json";
-import repairSuccess from "../../../contract/fixtures/repair-success.json";
-import repairFailed from "../../../contract/fixtures/repair-failed.json";
-import invalidInput from "../../../contract/fixtures/invalid-input.json";
-import rateLimit from "../../../contract/fixtures/rate-limit.json";
-import timeout from "../../../contract/fixtures/timeout.json";
-import { jobSchema } from "../schemas";
-import type { Evaluation, Job, Review } from "../schemas";
+import { delay, http, HttpResponse } from 'msw'
+import success from '../../../contract/fixtures/success.json'
+import repairSuccess from '../../../contract/fixtures/repair-success.json'
+import repairFailed from '../../../contract/fixtures/repair-failed.json'
+import invalidInput from '../../../contract/fixtures/invalid-input.json'
+import rateLimit from '../../../contract/fixtures/rate-limit.json'
+import timeout from '../../../contract/fixtures/timeout.json'
+import { jobSchema } from '../schemas'
+import type { Evaluation, Job, Review } from '../schemas'
 
 const fixtures: Record<string, Job> = {
   j_success: jobSchema.parse(success),
   j_repair_success: jobSchema.parse(repairSuccess),
   j_repair_failed: jobSchema.parse(repairFailed),
-};
+}
 
 const evaluation: Evaluation = {
   runs: [
     {
-      name: "One-shot Gemini baseline (mock numbers)",
-      parity_percent: "94.2",
+      name: 'One-shot Gemini baseline (mock numbers)',
+      parity_percent: '94.2',
       failing_cases: 29,
       seconds: 4.1,
       tokens: 1790,
-      cost_usd: "0.0030",
+      cost_usd: '0.0030',
     },
     {
-      name: "ParityLoop (mock numbers)",
-      parity_percent: "100.0",
+      name: 'ParityLoop (mock numbers)',
+      parity_percent: '100.0',
       failing_cases: 0,
       seconds: 9.8,
       tokens: 4200,
-      cost_usd: "0.0071",
+      cost_usd: '0.0071',
     },
   ],
-};
+}
 
-const started = new Map<string, number>();
-const reviews = new Map<string, Review>();
+const started = new Map<string, number>()
+const reviews = new Map<string, Review>()
 
 const notFound = {
-  error: { code: "NOT_FOUND", message: "Job not found.", retryable: false },
-};
+  error: { code: 'NOT_FOUND', message: 'Job not found.', retryable: false },
+}
 
 export const handlers = [
-  http.post("*/api/v1/jobs", async ({ request }) => {
-    const form = await request.formData();
-    const file = form.get("cobol_file");
-    const name = file instanceof Blob && "name" in file ? String(file.name).toLowerCase() : "";
+  http.post('*/api/v1/jobs', async ({ request }) => {
+    const form = await request.formData()
+    const file = form.get('cobol_file')
+    const name = file instanceof Blob && 'name' in file ? String(file.name).toLowerCase() : ''
 
-    if (name.includes("bad")) return HttpResponse.json(invalidInput, { status: 400 });
-    if (name.includes("limit")) return HttpResponse.json(rateLimit, { status: 429 });
+    if (name.includes('bad')) return HttpResponse.json(invalidInput, { status: 400 })
+    if (name.includes('limit')) return HttpResponse.json(rateLimit, { status: 429 })
 
-    let jobId = "j_success";
-    if (name.includes("slow")) jobId = "j_timeout";
-    else if (name.includes("fail")) jobId = "j_repair_failed";
-    else if (name.includes("repair")) jobId = "j_repair_success";
+    let jobId = 'j_success'
+    if (name.includes('slow')) jobId = 'j_timeout'
+    else if (name.includes('fail')) jobId = 'j_repair_failed'
+    else if (name.includes('repair')) jobId = 'j_repair_success'
 
-    started.set(jobId, Date.now());
-    reviews.delete(jobId);
-    return HttpResponse.json({ job_id: jobId, status: "queued" }, { status: 202 });
+    started.set(jobId, Date.now())
+    reviews.delete(jobId)
+    return HttpResponse.json({ job_id: jobId, status: 'queued' }, { status: 202 })
   }),
 
-  http.get("*/api/v1/jobs/:jobId", async ({ params }) => {
-    await delay(300);
-    const jobId = String(params.jobId);
-    const startedAt = started.get(jobId);
-    const elapsed = startedAt === undefined ? Infinity : Date.now() - startedAt;
+  http.get('*/api/v1/jobs/:jobId', async ({ params }) => {
+    await delay(300)
+    const jobId = String(params.jobId)
+    const startedAt = started.get(jobId)
+    const elapsed = startedAt === undefined ? Infinity : Date.now() - startedAt
 
-    if (jobId === "j_timeout") {
+    if (jobId === 'j_timeout') {
       if (elapsed < 3000) {
         return HttpResponse.json({
           job_id: jobId,
-          status: elapsed < 1000 ? "queued" : "running",
-        });
+          status: elapsed < 1000 ? 'queued' : 'running',
+        })
       }
-      return HttpResponse.json(timeout, { status: 504 });
+      return HttpResponse.json(timeout, { status: 504 })
     }
 
-    const job = fixtures[jobId];
-    if (!job) return HttpResponse.json(notFound, { status: 404 });
+    const job = fixtures[jobId]
+    if (!job) return HttpResponse.json(notFound, { status: 404 })
 
-    if (elapsed < 1500) return HttpResponse.json({ job_id: jobId, status: "queued" });
-    if (elapsed < 4000) return HttpResponse.json({ job_id: jobId, status: "running" });
+    if (elapsed < 1500) return HttpResponse.json({ job_id: jobId, status: 'queued' })
+    if (elapsed < 4000) return HttpResponse.json({ job_id: jobId, status: 'running' })
 
-    const review = reviews.get(jobId);
-    return HttpResponse.json(review ? { ...job, review } : job);
+    const review = reviews.get(jobId)
+    return HttpResponse.json(review ? { ...job, review } : job)
   }),
 
-  http.post("*/api/v1/jobs/:jobId/review", async ({ params, request }) => {
-    const jobId = String(params.jobId);
-    const job = fixtures[jobId];
-    if (!job) return HttpResponse.json(notFound, { status: 404 });
+  http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {
+    const jobId = String(params.jobId)
+    const job = fixtures[jobId]
+    if (!job) return HttpResponse.json(notFound, { status: 404 })
 
     const body = (await request.json()) as {
-      decision: "accept" | "edit" | "reject";
-      edited_code?: string;
-    };
+      decision: 'accept' | 'edit' | 'reject'
+      edited_code?: string
+    }
 
-    let review: Review;
-    if (body.decision === "accept") review = { state: "accepted", edited_code: null };
-    else if (body.decision === "edit")
-      review = { state: "edited", edited_code: body.edited_code ?? null };
-    else review = { state: "rejected", edited_code: null };
+    let review: Review
+    if (body.decision === 'accept') review = { state: 'accepted', edited_code: null }
+    else if (body.decision === 'edit')
+      review = { state: 'edited', edited_code: body.edited_code ?? null }
+    else review = { state: 'rejected', edited_code: null }
 
-    reviews.set(jobId, review);
-    return HttpResponse.json({ ...job, review });
+    reviews.set(jobId, review)
+    return HttpResponse.json({ ...job, review })
   }),
 
-  http.get("*/api/v1/evaluations/latest", async () => {
-    await delay(200);
-    return HttpResponse.json(evaluation);
+  http.get('*/api/v1/evaluations/latest', async () => {
+    await delay(200)
+    return HttpResponse.json(evaluation)
   }),
-];
+]
