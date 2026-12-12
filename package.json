@@ -9,7 +9,10 @@
     "lint": "oxlint",
     "test:e2e": "playwright test",
     "preview": "vite preview",
-    "gen:types": "npx --yes openapi-typescript contract/openapi.yaml -o src/api/types.ts"
+    "gen:types": "npx --yes openapi-typescript contract/openapi.yaml -o src/api/types.ts",
+    "dev:api": "vite --mode api",
+    "backend": "cd backend && .venv\\Scripts\\uvicorn app.main:app --reload --port 8000",
+    "test:backend": "cd backend && .venv\\Scripts\\python -m pytest -q"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",
