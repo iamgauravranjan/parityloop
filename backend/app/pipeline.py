@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import tempfile
 import time
 from dataclasses import dataclass
 from decimal import Decimal
@@ -13,9 +12,11 @@ from .ai.interface import AIError, Analysis, Modernizer
 from .config import Settings
 from .errors import ApiError
 from .models import ApiErrorBody, Attempt, ErrorDetail, Job, Rule, Trap
-from .parity import Comparison, compare
+from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import compile_program, run_program
 from .runners.python import run_python
+from .runs import run_files
+from .shrink import as_failures, shrink_failures
 from .store import JobStore
 
 log = logging.getLogger('parityloop.pipeline')
@@ -67,6 +68,8 @@ def repair_loop(
         run = run_python(translation.python_code, input_path, settings)
         run_seconds = time.monotonic() - run_started
         comparison = compare(records, expected, run.lines, run.error)
+        if not comparison.passed and run.error is None:
+            add_shrunk(comparison, source, translation.python_code, analysis, settings)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
         attempt = Attempt(
@@ -84,6 +87,20 @@ def repair_loop(
             break
     assert comparison is not None
     return LoopResult(analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost)
+
+
+def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings) -> None:
+    """Puts shrunk failing records first, in the report and in what repair sees."""
+    try:
+        shrunk = shrink_failures(source, code, analysis.input_layout, comparison.mismatches, settings)
+    except ApiError:
+        return
+    if not shrunk:
+        return
+    done = {s.record for s in shrunk}
+    comparison.parity.failures = as_failures(shrunk) + [f for f in comparison.parity.failures if f.record not in done]
+    comparison.parity.failures = comparison.parity.failures[:MAX_REPORTED]
+    comparison.mismatches = [m for s in shrunk for m in s.mismatches] + comparison.mismatches
 
 
 def to_error(exc: Exception) -> ApiErrorBody:
@@ -105,26 +122,26 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
     store.update(job_id, set_running)
     try:
         source = store.get(job_id).cobol_source or ''
-        with tempfile.TemporaryDirectory(dir=settings.work_dir) as tmp:
-            input_path = Path(tmp) / 'input.txt'
-            input_path.write_text('\n'.join(records) + '\n', encoding='utf-8', newline='\n')
-            expected = cobol_outputs(source, input_path, settings)
-            if len(expected) != len(records):
-                raise ApiError(
-                    'INVALID_INPUT',
-                    f'The COBOL program printed {len(expected)} result lines for {len(records)} records. '
-                    'It must DISPLAY one FIELD=VALUE line per record.',
-                )
-
-            def show_progress(attempts: list[Attempt], comparison: Comparison) -> None:
-                def change(job: Job) -> None:
-                    job.attempts = list(attempts)
-
-                store.update(job_id, change)
-
-            result = repair_loop(
-                source, records, input_path, expected, modernizer, settings, settings.max_attempts, show_progress
+        files = run_files(job_id, settings)
+        files.save_records(records)
+        expected = cobol_outputs(source, files.input_path, settings)
+        if len(expected) != len(records):
+            raise ApiError(
+                'INVALID_INPUT',
+                f'The COBOL program printed {len(expected)} result lines for {len(records)} records. '
+                'It must DISPLAY one FIELD=VALUE line per record.',
             )
+        files.save_expected(expected)
+
+        def show_progress(attempts: list[Attempt], comparison: Comparison) -> None:
+            def change(job: Job) -> None:
+                job.attempts = list(attempts)
+
+            store.update(job_id, change)
+
+        result = repair_loop(
+            source, records, files.input_path, expected, modernizer, settings, settings.max_attempts, show_progress
+        )
 
         def finish(job: Job) -> None:
             job.status = 'done'
