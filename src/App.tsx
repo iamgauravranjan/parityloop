@@ -1,10 +1,10 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
-import UploadPlaceholder from './pages/upload/UploadPlaceholder'
-import RunPlaceholder from './pages/run/RunPlaceholder'
+import UploadPage from './pages/upload/UploadPage'
+import RunPage from './pages/run/RunPage'
 import ReviewPage from './pages/review/ReviewPage'
 import ParityPage from './pages/parity/ParityPage'
-import AttemptsPlaceholder from './pages/attempts/AttemptsPlaceholder'
+import AttemptsPage from './pages/attempts/AttemptsPage'
 import ComparePage from './pages/compare/ComparePage'
 
 export default function App() {
@@ -12,11 +12,11 @@ export default function App() {
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
-          <Route path="/" element={<UploadPlaceholder />} />
-          <Route path="/jobs/:jobId" element={<RunPlaceholder />} />
+          <Route path="/" element={<UploadPage />} />
+          <Route path="/jobs/:jobId" element={<RunPage />} />
           <Route path="/jobs/:jobId/review" element={<ReviewPage />} />
           <Route path="/jobs/:jobId/parity" element={<ParityPage />} />
-          <Route path="/jobs/:jobId/attempts" element={<AttemptsPlaceholder />} />
+          <Route path="/jobs/:jobId/attempts" element={<AttemptsPage />} />
           <Route path="/compare" element={<ComparePage />} />
         </Route>
       </Routes>

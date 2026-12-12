@@ -1,8 +1,25 @@
+import { useParams } from 'react-router-dom'
 import type { components } from '../../api/types'
-import { sampleParity } from './sampleParity'
+import type { Parity } from '../../api/schemas'
+import { EmptyState } from '../../components/EmptyState'
+import JobGate from '../../components/JobGate'
 
 export default function ParityPage() {
-  const parity = sampleParity
+  const { jobId } = useParams()
+  return (
+    <JobGate jobId={jobId}>
+      {(job) =>
+        job.parity ? (
+          <ParityReport parity={job.parity} />
+        ) : (
+          <EmptyState title="No parity report" hint="This run has no comparison results." />
+        )
+      }
+    </JobGate>
+  )
+}
+
+function ParityReport({ parity }: { parity: Parity }) {
   const allMatched = parity.matched === parity.records
   const percentage =
     parity.records === 0 ? '0.0' : ((parity.matched / parity.records) * 100).toFixed(1)

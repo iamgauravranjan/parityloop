@@ -7,10 +7,17 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import { sampleEvaluation } from './sampleEvaluation'
+import { useLatestEvaluation } from '../../api/hooks'
+import { ErrorState } from '../../components/ErrorState'
+import { LoadingState } from '../../components/LoadingState'
 
 export default function ComparePage() {
-  const evaluation = sampleEvaluation
+  const latest = useLatestEvaluation()
+
+  if (latest.isPending) return <LoadingState label="Loading the comparison..." />
+  if (latest.isError) return <ErrorState error={latest.error} onRetry={() => void latest.refetch()} />
+
+  const evaluation = latest.data
 
   if (evaluation.runs.length === 0) {
     return <p className="rounded border border-gray-200 bg-gray-50 p-4 text-gray-700">No runs to compare.</p>
