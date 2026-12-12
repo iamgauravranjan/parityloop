@@ -1,0 +1,95 @@
+"""ParityLoop API. Run from backend/:  uvicorn app.main:app --reload --port 8000"""
+
+from __future__ import annotations
+
+import logging
+from concurrent.futures import ThreadPoolExecutor
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from .ai import get_modernizer
+from .config import settings
+from .errors import ApiError
+from .evaluation import load_latest
+from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
+from .pipeline import run_job
+from .store import JobStore
+from .validation import check_cobol, check_records
+
+logging.basicConfig(level=logging.INFO)
+
+app = FastAPI(title='ParityLoop API', version='1.0.0')
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_methods=['GET', 'POST'],
+    allow_headers=['Content-Type'],
+)
+
+store = JobStore()
+workers = ThreadPoolExecutor(max_workers=settings.max_active_jobs)
+
+
+@app.exception_handler(ApiError)
+async def api_error(_: Request, exc: ApiError) -> JSONResponse:
+    return JSONResponse(exc.body(), status_code=exc.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    first = exc.errors()[0] if exc.errors() else {}
+    where = '.'.join(str(p) for p in first.get('loc', [])[1:]) or 'request'
+    error = ApiError('INVALID_INPUT', f'Invalid {where}: {first.get("msg", "bad value")}.')
+    return JSONResponse(error.body(), status_code=error.status)
+
+
+def dump(job: Job) -> dict:
+    return job.model_dump(exclude_none=True)
+
+
+@app.post('/api/v1/jobs', status_code=202, response_model=JobCreated)
+async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)) -> JobCreated:
+    source = check_cobol(cobol_file.filename or '', await cobol_file.read(), settings.max_upload_bytes)
+    records = check_records(await input_file.read(), settings.max_upload_bytes)
+    if store.active_count() >= settings.max_active_jobs:
+        raise ApiError('GEMINI_RATE_LIMIT', 'Too many runs in progress. Retry in a moment.', retryable=True)
+    modernizer = get_modernizer()
+    job = store.create(source)
+    workers.submit(run_job, job.job_id, records, store, modernizer, settings)
+    return JobCreated(job_id=job.job_id, status=job.status)
+
+
+@app.get('/api/v1/jobs/{job_id}')
+async def get_job(job_id: str) -> JSONResponse:
+    return JSONResponse(dump(store.get(job_id)))
+
+
+@app.post('/api/v1/jobs/{job_id}/review')
+async def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
+    job = store.get(job_id)
+    if job.status != 'done':
+        raise ApiError('INVALID_INPUT', 'Only a finished run can be reviewed.')
+    if body.decision == 'edit' and not (body.edited_code or '').strip():
+        raise ApiError('INVALID_INPUT', 'An edit decision needs the edited code.')
+    states = {'accept': 'accepted', 'edit': 'edited', 'reject': 'rejected'}
+
+    def decide(j: Job) -> None:
+        j.review = Review(
+            state=states[body.decision],  # type: ignore[arg-type]
+            edited_code=body.edited_code if body.decision == 'edit' else None,
+        )
+
+    return JSONResponse(dump(store.update(job_id, decide)))
+
+
+@app.get('/api/v1/evaluations/latest', response_model=Evaluation)
+async def latest_evaluation() -> Evaluation:
+    return load_latest()
+
+
+@app.get('/api/v1/health')
+async def health() -> dict:
+    return {'ok': True, 'cobc': bool(settings.cobc), 'ai': get_modernizer().model_name}
