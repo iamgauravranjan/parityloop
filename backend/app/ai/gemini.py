@@ -1,0 +1,228 @@
+"""Gemini implementation of the Modernizer protocol (google-genai SDK).
+
+Configured from the environment:
+  GEMINI_API_KEY   required
+  GEMINI_MODEL     optional, default gemini-3.8-flash
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from typing import Any
+
+import httpx
+from google import genai
+from google.genai import errors, types
+
+from . import prompts
+from .interface import AIError, Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
+
+log = logging.getLogger('parityloop.gemini')
+
+DEFAULT_MODEL = 'gemini-3.8-flash'
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+ATTEMPTS = 3
+TIMEOUT_MS = 180_000
+
+
+@dataclass(frozen=True)
+class Price:
+    model: str
+    starts: date
+    input_per_million: Decimal
+    output_per_million: Decimal  # output includes thinking tokens
+
+
+# Paid-tier list prices from ai.google.dev/pricing, checked 2026-12-13. The latest entry
+# whose start date has passed applies. Unknown models are costed at 0 (logged).
+PRICES = [
+    Price('gemini-3.8-flash', date(2000, 1, 1), Decimal('0.75'), Decimal('3.75')),
+    Price('gemini-3.8-flash', date(2027, 1, 1), Decimal('1.50'), Decimal('7.50')),
+    Price('gemini-4-carbon', date(2000, 1, 1), Decimal('4.00'), Decimal('20.00')),
+]
+
+
+def price_for(model: str, today: date | None = None) -> Price | None:
+    today = today or date.today()
+    found = [p for p in PRICES if model.startswith(p.model) and p.starts <= today]
+    return max(found, key=lambda p: p.starts) if found else None
+
+
+def cost_of(model: str, input_tokens: int, output_tokens: int, today: date | None = None) -> Decimal:
+    price = price_for(model, today)
+    if price is None:
+        log.warning('No price known for %s; cost counted as 0', model)
+        return Decimal(0)
+    million = Decimal(1_000_000)
+    return (
+        Decimal(input_tokens) * price.input_per_million + Decimal(output_tokens) * price.output_per_million
+    ) / million
+
+
+FENCE = re.compile(r'^\s*```(?:python|py)?\s*\n(.*?)\n\s*```\s*$', re.DOTALL)
+
+
+def clean_code(code: str) -> str:
+    match = FENCE.match(code)
+    return (match.group(1) if match else code).strip() + '\n'
+
+
+class GeminiModernizer:
+    def __init__(
+        self,
+        client: Any = None,
+        model: str | None = None,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        self.model = model or os.environ.get('GEMINI_MODEL') or DEFAULT_MODEL
+        self.model_name = self.model
+        self._sleep = sleep
+        if client is None:
+            api_key = os.environ.get('GEMINI_API_KEY')
+            if not api_key:
+                raise AIError('GEMINI_UNAVAILABLE', 'GEMINI_API_KEY is not set.', retryable=False)
+            client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=TIMEOUT_MS))
+        self._client = client
+
+    # -- one JSON call, with retries and error mapping ---------------------------------
+
+    def _call(self, system: str, prompt: str, schema: dict) -> tuple[dict, Usage]:
+        config = types.GenerateContentConfig(
+            system_instruction=system,
+            response_mime_type='application/json',
+            response_json_schema=schema,
+        )
+        last_error: AIError | None = None
+        for attempt in range(1, ATTEMPTS + 1):
+            started = time.monotonic()
+            try:
+                response = self._client.models.generate_content(model=self.model, contents=prompt, config=config)
+            except errors.APIError as exc:
+                last_error = self._map_api_error(exc)
+            except (httpx.HTTPError, OSError) as exc:
+                last_error = AIError('GEMINI_UNAVAILABLE', f'Could not reach Gemini ({type(exc).__name__}).')
+            else:
+                usage = self._usage(response, time.monotonic() - started)
+                try:
+                    data = json.loads(response.text or '')
+                except ValueError:
+                    last_error = AIError('GEMINI_UNAVAILABLE', 'Gemini returned a reply that is not valid JSON.')
+                else:
+                    if isinstance(data, dict):
+                        return data, usage
+                    last_error = AIError('GEMINI_UNAVAILABLE', 'Gemini returned JSON of the wrong shape.')
+            if not last_error.retryable or attempt == ATTEMPTS:
+                break
+            delay = 2.0 * 2 ** (attempt - 1)
+            log.warning('Gemini call failed (%s), retrying in %.0fs', last_error.message, delay)
+            self._sleep(delay)
+        assert last_error is not None
+        raise last_error
+
+    @staticmethod
+    def _map_api_error(exc: errors.APIError) -> AIError:
+        code = getattr(exc, 'code', None)
+        detail = getattr(exc, 'message', None) or str(exc)
+        if code == 429:
+            return AIError('GEMINI_RATE_LIMIT', 'Gemini rate limit reached. Wait a minute and try again.')
+        if code in RETRYABLE_STATUS:
+            return AIError('GEMINI_UNAVAILABLE', f'Gemini is unavailable right now ({code}). Try again.')
+        return AIError('GEMINI_UNAVAILABLE', f'Gemini refused the request ({code}): {detail}', retryable=False)
+
+    def _usage(self, response: Any, seconds: float) -> Usage:
+        meta = getattr(response, 'usage_metadata', None)
+        prompt_tokens = (getattr(meta, 'prompt_token_count', None) or 0) if meta else 0
+        output_tokens = 0
+        if meta:
+            output_tokens = (getattr(meta, 'candidates_token_count', None) or 0) + (
+                getattr(meta, 'thoughts_token_count', None) or 0
+            )
+        total = (getattr(meta, 'total_token_count', None) or 0) if meta else 0
+        return Usage(
+            tokens=max(total, prompt_tokens + output_tokens),
+            seconds=round(seconds, 2),
+            cost_usd=cost_of(self.model, prompt_tokens, output_tokens),
+        )
+
+    # -- the Modernizer protocol -----------------------------------------------------
+
+    def analyze(self, cobol_source: str) -> Analysis:
+        data, usage = self._call(prompts.SYSTEM_ANALYST, prompts.analyze_prompt(cobol_source), prompts.ANALYSIS_SCHEMA)
+        line_count = cobol_source.count('\n') + 1
+        return Analysis(
+            rules=_rules(data.get('rules'), line_count),
+            traps=_traps(data.get('traps'), line_count),
+            input_layout=_layout(data.get('input_layout')),
+            usage=usage,
+        )
+
+    def translate(self, cobol_source: str, analysis: Analysis) -> Translation:
+        return self._code(prompts.system_porter(), prompts.translate_prompt(cobol_source, analysis))
+
+    def repair(
+        self, cobol_source: str, analysis: Analysis, previous_code: str, mismatches: list[Mismatch]
+    ) -> Translation:
+        prompt = prompts.repair_prompt(cobol_source, analysis, previous_code, mismatches)
+        return self._code(prompts.system_porter(), prompt)
+
+    def one_shot(self, cobol_source: str) -> Translation:
+        return self._code(prompts.SYSTEM_BASELINE, prompts.one_shot_prompt(cobol_source))
+
+    def _code(self, system: str, prompt: str) -> Translation:
+        data, usage = self._call(system, prompt, prompts.CODE_SCHEMA)
+        code = data.get('python_code')
+        if not isinstance(code, str) or not code.strip():
+            raise AIError('GEMINI_UNAVAILABLE', 'Gemini returned no Python code.')
+        return Translation(clean_code(code), usage)
+
+
+# -- turning loosely typed JSON into the interface dataclasses -----------------------
+
+
+def _items(value: Any) -> list[dict]:
+    return [v for v in value if isinstance(v, dict)] if isinstance(value, list) else []
+
+
+def _line(value: Any, line_count: int) -> int | None:
+    return value if isinstance(value, int) and 1 <= value <= line_count else None
+
+
+def _rules(value: Any, line_count: int) -> list[Rule]:
+    rules = []
+    for n, item in enumerate(_items(value), start=1):
+        text = str(item.get('text') or '').strip()
+        if not text:
+            continue
+        lines = [ln for ln in (_line(v, line_count) for v in item.get('cobol_lines') or []) if ln is not None]
+        reason = str(item.get('reason') or '').strip() or None
+        needs_review = bool(item.get('needs_review'))
+        rules.append(Rule(f'r{n}', text, sorted(set(lines)), needs_review, reason if needs_review else None))
+    return rules
+
+
+def _traps(value: Any, line_count: int) -> list[Trap]:
+    traps = []
+    for item in _items(value):
+        line = _line(item.get('line'), line_count)
+        severity = item.get('severity') if item.get('severity') in ('low', 'medium', 'high') else 'medium'
+        kind = str(item.get('type') or '').strip().upper()
+        if line is not None and kind:
+            traps.append(Trap(line, kind, severity))
+    return traps
+
+
+def _layout(value: Any) -> list[InputField]:
+    fields = []
+    for item in _items(value):
+        start, length = item.get('start'), item.get('length')
+        if isinstance(start, int) and isinstance(length, int) and start >= 0 and length > 0:
+            fields.append(InputField(str(item.get('name') or '?'), start, length, str(item.get('pic') or '')))
+    return fields
