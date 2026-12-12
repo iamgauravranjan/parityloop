@@ -5,14 +5,15 @@ from __future__ import annotations
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .ai import get_modernizer
-from .config import settings
+from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
 from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
@@ -120,3 +121,18 @@ async def latest_evaluation() -> Evaluation:
 @app.get('/api/v1/health')
 async def health() -> dict:
     return {'ok': True, 'cobc': bool(settings.cobc), 'ai': get_modernizer().model_name}
+
+
+# -- the built frontend (npm run build -> dist/), served from the same origin ------------
+
+STATIC_DIR = Path(os.environ.get('STATIC_DIR', BACKEND_DIR.parent / 'dist')).resolve()
+
+
+@app.get('/{path:path}', include_in_schema=False)
+async def frontend(path: str) -> FileResponse:
+    if path.startswith('api/') or not (STATIC_DIR / 'index.html').exists():
+        raise ApiError('NOT_FOUND', 'Not found.')
+    target = (STATIC_DIR / path).resolve()
+    if path and target.is_file() and target.is_relative_to(STATIC_DIR):
+        return FileResponse(target)
+    return FileResponse(STATIC_DIR / 'index.html')  # client-side routes such as /jobs/j_1/review
