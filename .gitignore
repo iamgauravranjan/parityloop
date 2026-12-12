@@ -27,3 +27,11 @@ dist-ssr
 # Playwright output
 test-results
 playwright-report
+
+# Python backend
+__pycache__
+*.pyc
+.venv
+.pytest_cache
+.ruff_cache
+backend/.work

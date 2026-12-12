@@ -1,0 +1,109 @@
+"""End-to-end API tests with the offline fake AI and the real GnuCOBOL compiler."""
+
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.main import app
+
+client = TestClient(app)
+SAMPLE = settings.samples_dir / 'interest'
+needs_cobc = pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
+
+
+def upload(cobol_name='interest.cbl', cobol=None, records=None):
+    files = {
+        'cobol_file': (cobol_name, cobol if cobol is not None else (SAMPLE / 'program.cbl').read_bytes()),
+        'input_file': ('input.txt', records if records is not None else (SAMPLE / 'input.txt').read_bytes()),
+    }
+    return client.post('/api/v1/jobs', files=files)
+
+
+def wait_for(job_id, timeout=90):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        job = client.get(f'/api/v1/jobs/{job_id}').json()
+        if job['status'] in ('done', 'failed'):
+            return job
+        time.sleep(0.3)
+    raise AssertionError('job did not finish')
+
+
+def assert_error(response, status, code):
+    assert response.status_code == status
+    body = response.json()
+    assert set(body['error']) == {'code', 'message', 'retryable'}
+    assert body['error']['code'] == code
+
+
+@needs_cobc
+def test_job_repairs_until_outputs_match_then_review():
+    created = upload()
+    assert created.status_code == 202
+    assert created.json()['status'] == 'queued'
+    job = wait_for(created.json()['job_id'])
+
+    assert job['status'] == 'done', job.get('error')
+    assert job['parity'] == {'records': 200, 'matched': 200, 'failures': []}
+    assert [a['status'] for a in job['attempts']] == ['failed', 'passed']
+    assert all(isinstance(a['cost_usd'], str) for a in job['attempts'])
+    assert job['review'] == {'state': 'pending'}
+    assert any(t['type'] == 'ROUNDED' for t in job['traps'])
+    assert 'def run' in job['python_code']
+
+    review = f'/api/v1/jobs/{job["job_id"]}/review'
+    broken = client.post(review, json={'decision': 'edit', 'edited_code': 'def run(records):\n    return []\n'})
+    assert_error(broken, 400, 'INVALID_INPUT')
+    assert 'different outputs on 200 of 200' in broken.json()['error']['message']
+    wrong = job['attempts'][0]['python_code']  # attempt 1 truncated instead of rounding
+    assert_error(client.post(review, json={'decision': 'edit', 'edited_code': wrong}), 400, 'INVALID_INPUT')
+    assert client.get(f'/api/v1/jobs/{job["job_id"]}').json()['review'] == {'state': 'pending'}
+
+    good = job['python_code'] + '\n# reviewed by a human\n'
+    edited = client.post(review, json={'decision': 'edit', 'edited_code': good})
+    assert edited.status_code == 200
+    assert edited.json()['review'] == {'state': 'edited', 'edited_code': good}
+    rejected = client.post(f'/api/v1/jobs/{job["job_id"]}/review', json={'decision': 'reject'})
+    assert rejected.json()['review']['state'] == 'rejected'
+
+
+@needs_cobc
+def test_compile_error_fails_the_job():
+    bad = b'       IDENTIFICATION DIVISION.\n       PROGRAM-ID. BAD.\n       PROCEDURE DIVISION.\n           MOVE.\n'
+    job = wait_for(upload(cobol=bad).json()['job_id'])
+    assert job['status'] == 'failed'
+    assert job['error']['error']['code'] == 'COMPILE_ERROR'
+
+
+def test_upload_errors():
+    assert_error(upload(records=b'AAA\nBB\n'), 400, 'INVALID_INPUT')
+    assert_error(upload(cobol_name='notes.txt'), 400, 'INVALID_INPUT')
+    missing = client.post('/api/v1/jobs', files={'cobol_file': ('a.cbl', b'x')})
+    assert_error(missing, 400, 'INVALID_INPUT')
+
+
+def test_unknown_job_and_bad_review():
+    assert_error(client.get('/api/v1/jobs/j_nope'), 404, 'NOT_FOUND')
+    assert_error(client.post('/api/v1/jobs/j_nope/review', json={'decision': 'accept'}), 404, 'NOT_FOUND')
+
+
+def test_latest_evaluation_shape():
+    body = client.get('/api/v1/evaluations/latest').json()
+    assert isinstance(body['runs'], list)
+
+
+def test_published_evaluation_is_the_fallback(tmp_path):
+    from app.evaluation import load_latest, main
+
+    published = tmp_path / 'published.json'
+    published.write_text(
+        '{"runs": [{"name": "ParityLoop", "parity_percent": "100.0", "failing_cases": 0, '
+        '"seconds": 1.0, "tokens": 1, "cost_usd": "0.0001"}]}',
+        encoding='utf-8',
+    )
+    empty = type(settings)(**{**vars(settings), 'work_dir': tmp_path / 'none'})
+    assert load_latest(empty, published).runs[0].name == 'ParityLoop'
+    assert load_latest(empty, tmp_path / 'missing.json').runs == []
+    assert main(['--publish']) == 2  # tests run with the offline fake

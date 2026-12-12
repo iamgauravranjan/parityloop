@@ -1,0 +1,138 @@
+"""ParityLoop API. Run from backend/:  uvicorn app.main:app --reload --port 8000"""
+
+from __future__ import annotations
+
+import logging
+import os
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+
+from .ai import get_modernizer
+from .config import BACKEND_DIR, settings
+from .errors import ApiError
+from .evaluation import load_latest
+from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
+from .parity import compare
+from .pipeline import run_job
+from .runners.python import run_python
+from .runs import run_files
+from .store import JobStore
+from .validation import check_cobol, check_records
+
+logging.basicConfig(level=logging.INFO)
+
+app = FastAPI(title='ParityLoop API', version='1.0.0')
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','),
+    allow_methods=['GET', 'POST'],
+    allow_headers=['Content-Type'],
+)
+
+store = JobStore(settings.work_dir / 'jobs.json')
+workers = ThreadPoolExecutor(max_workers=settings.max_active_jobs)
+
+
+@app.exception_handler(ApiError)
+async def api_error(_: Request, exc: ApiError) -> JSONResponse:
+    return JSONResponse(exc.body(), status_code=exc.status)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+    first = exc.errors()[0] if exc.errors() else {}
+    where = '.'.join(str(p) for p in first.get('loc', [])[1:]) or 'request'
+    error = ApiError('INVALID_INPUT', f'Invalid {where}: {first.get("msg", "bad value")}.')
+    return JSONResponse(error.body(), status_code=error.status)
+
+
+def dump(job: Job) -> dict:
+    return job.model_dump(exclude_none=True)
+
+
+@app.post('/api/v1/jobs', status_code=202, response_model=JobCreated)
+async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)) -> JobCreated:
+    source = check_cobol(cobol_file.filename or '', await cobol_file.read(), settings.max_upload_bytes)
+    records = check_records(await input_file.read(), settings.max_upload_bytes)
+    if store.active_count() >= settings.max_active_jobs:
+        raise ApiError('GEMINI_RATE_LIMIT', 'Too many runs in progress. Retry in a moment.', retryable=True)
+    modernizer = get_modernizer()
+    job = store.create(source)
+    workers.submit(run_job, job.job_id, records, store, modernizer, settings)
+    return JobCreated(job_id=job.job_id, status=job.status)
+
+
+@app.get('/api/v1/jobs/{job_id}')
+async def get_job(job_id: str) -> JSONResponse:
+    return JSONResponse(dump(store.get(job_id)))
+
+
+def check_edit(job_id: str, code: str) -> None:
+    """Refuses an edit unless it gives the COBOL outputs on every saved test input."""
+    files = run_files(job_id, settings)
+    if not files.exists():
+        raise ApiError(
+            'INVALID_INPUT', 'The test inputs for this run are no longer on the server, so edits cannot be checked.'
+        )
+    records = files.records()
+    run = run_python(code, files.input_path, settings)
+    result = compare(records, files.expected(), run.lines, run.error)
+    if result.passed:
+        return
+    first = result.parity.failures[0]
+    raise ApiError(
+        'INVALID_INPUT',
+        f'Your edit gives different outputs on {result.parity.records - result.parity.matched} of '
+        f'{result.parity.records} test inputs (record {first.record}, {first.field}: '
+        f'expected {first.expected}, got {first.got}). The edit was not saved.',
+    )
+
+
+@app.post('/api/v1/jobs/{job_id}/review')
+def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
+    job = store.get(job_id)
+    if job.status != 'done':
+        raise ApiError('INVALID_INPUT', 'Only a finished run can be reviewed.')
+    if body.decision == 'edit':
+        if not (body.edited_code or '').strip():
+            raise ApiError('INVALID_INPUT', 'An edit decision needs the edited code.')
+        check_edit(job_id, body.edited_code or '')
+    states = {'accept': 'accepted', 'edit': 'edited', 'reject': 'rejected'}
+
+    def decide(j: Job) -> None:
+        j.review = Review(
+            state=states[body.decision],  # type: ignore[arg-type]
+            edited_code=body.edited_code if body.decision == 'edit' else None,
+        )
+
+    return JSONResponse(dump(store.update(job_id, decide)))
+
+
+@app.get('/api/v1/evaluations/latest', response_model=Evaluation)
+async def latest_evaluation() -> Evaluation:
+    return load_latest()
+
+
+@app.get('/api/v1/health')
+async def health() -> dict:
+    return {'ok': True, 'cobc': bool(settings.cobc), 'ai': get_modernizer().model_name}
+
+
+# -- the built frontend (npm run build -> dist/), served from the same origin ------------
+
+STATIC_DIR = Path(os.environ.get('STATIC_DIR', BACKEND_DIR.parent / 'dist')).resolve()
+
+
+@app.get('/{path:path}', include_in_schema=False)
+async def frontend(path: str) -> FileResponse:
+    if path.startswith('api/') or not (STATIC_DIR / 'index.html').exists():
+        raise ApiError('NOT_FOUND', 'Not found.')
+    target = (STATIC_DIR / path).resolve()
+    if path and target.is_file() and target.is_relative_to(STATIC_DIR):
+        return FileResponse(target)
+    return FileResponse(STATIC_DIR / 'index.html')  # client-side routes such as /jobs/j_1/review
