@@ -1,7 +1,10 @@
 import { useState } from 'react'
+import { useParams } from 'react-router-dom'
 import CodePanel from '../../components/CodePanel'
+import DecisionButtons from '../../components/DecisionButtons'
+import JobGate from '../../components/JobGate'
 import type { components } from '../../api/types'
-import { sampleJob } from './sampleJob'
+import type { Job } from '../../api/schemas'
 
 const severityClasses: Record<components['schemas']['Trap']['severity'], string> = {
   low: 'bg-green-100 text-green-800',
@@ -9,12 +12,16 @@ const severityClasses: Record<components['schemas']['Trap']['severity'], string>
   high: 'bg-red-100 text-red-800',
 }
 
-type ReviewPageProps = {
-  onEdit?: (code: string) => void
+export default function ReviewPage() {
+  const { jobId } = useParams()
+  return (
+    <JobGate jobId={jobId}>
+      {(job) => <ReviewContent key={job.job_id} job={job} />}
+    </JobGate>
+  )
 }
 
-export default function ReviewPage({ onEdit }: ReviewPageProps) {
-  const job = sampleJob
+function ReviewContent({ job }: { job: Job }) {
   const rules = job.rules ?? []
   const traps = job.traps ?? []
   const [pythonCode, setPythonCode] = useState(job.python_code ?? '')
@@ -52,11 +59,10 @@ export default function ReviewPage({ onEdit }: ReviewPageProps) {
                   onClick={() => {
                     setPythonCode(editedCode)
                     setIsEditing(false)
-                    onEdit?.(editedCode)
                   }}
                   className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
                 >
-                  Submit edit
+                  Done editing
                 </button>
                 <button
                   type="button"
@@ -88,6 +94,12 @@ export default function ReviewPage({ onEdit }: ReviewPageProps) {
           />
         </div>
       </section>
+
+      <DecisionButtons
+        jobId={job.job_id}
+        review={job.review}
+        editedCode={pythonCode !== (job.python_code ?? '') ? pythonCode : null}
+      />
 
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">Rules</h2>
