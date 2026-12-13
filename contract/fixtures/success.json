@@ -2,7 +2,7 @@
   "job_id": "j_success",
   "status": "done",
   "created_at": "2026-12-12T10:00:00Z",
-  "model": "TBD-by-backend",
+  "model": "gemini-3.8-flash",
   "cobol_source": "IDENTIFICATION DIVISION.\nPROGRAM-ID. INTCALC.\nDATA DIVISION.\nWORKING-STORAGE SECTION.\n01 BALANCE PIC S9(7)V99 COMP-3.\n01 RATE PIC 9V9999.\n01 INTEREST PIC S9(7)V99.\nPROCEDURE DIVISION.\n    COMPUTE INTEREST ROUNDED = BALANCE * RATE / 12.\n    STOP RUN.",
   "python_code": "from cobol_decimal import D, compute\n\ndef interest(balance, rate):\n    return compute(D(balance) * D(rate) / 12, places=2, rounded=True)",
   "rules": [
