@@ -1,4 +1,5 @@
 import { ApiRequestError } from '../api/client'
+import { Icon } from './icons'
 
 const hints: Record<string, string> = {
   INVALID_INPUT: 'Check the input file format and upload it again.',
@@ -21,19 +22,25 @@ export function ErrorState({ error, onRetry }: Props) {
   const canRetry = Boolean(onRetry) && (known ? error.retryable : true)
 
   return (
-    <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-900">
-      <p className="font-semibold">{message}</p>
-      {hint ? <p className="mt-1 text-sm">{hint}</p> : null}
-      <p className="mt-2 text-xs text-red-700">Error code: {code}</p>
-      {canRetry ? (
-        <button
-          type="button"
-          onClick={onRetry}
-          className="mt-3 rounded bg-red-700 px-3 py-1 text-sm text-white hover:bg-red-800"
-        >
-          Retry
-        </button>
-      ) : null}
+    <div role="alert" className="flex gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-rose-900">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-rose-100 text-rose-600">
+        <Icon name="alert" className="h-5 w-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="font-semibold">{message}</p>
+        {hint ? <p className="mt-1 text-sm text-rose-800">{hint}</p> : null}
+        <p className="mt-2 font-mono text-xs text-rose-600">Error code: {code}</p>
+        {canRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-rose-500"
+          >
+            <Icon name="repair" className="h-4 w-4" />
+            Retry
+          </button>
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -4,7 +4,7 @@ type Props = { label?: string }
 
 export function LoadingState({ label = 'Loading...' }: Props) {
   return (
-    <div className="flex items-center gap-3 p-6 text-gray-600">
+    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-slate-600 shadow-sm">
       <Spinner />
       <span>{label}</span>
     </div>

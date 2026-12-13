@@ -1,9 +1,9 @@
-export function Spinner() {
+export function Spinner({ className = 'h-5 w-5' }: { className?: string }) {
   return (
     <span
       role="status"
       aria-label="Loading"
-      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-gray-300 border-t-gray-700"
+      className={`inline-block animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600 ${className}`}
     />
   )
 }
