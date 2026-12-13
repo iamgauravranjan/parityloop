@@ -2,7 +2,9 @@ import { useState } from 'react'
 import { useReviewJob } from '../api/hooks'
 import type { Review } from '../api/schemas'
 import { ErrorState } from './ErrorState'
+import { Icon } from './icons'
 import { Spinner } from './Spinner'
+import { cx } from './styles'
 
 type Props = {
   jobId: string
@@ -23,8 +25,15 @@ const stateText: Record<Review['state'], string> = {
   rejected: 'Rejected.',
 }
 
+const stateTone: Record<Review['state'], string> = {
+  pending: 'bg-slate-100 text-slate-600',
+  accepted: 'bg-emerald-100 text-emerald-800',
+  edited: 'bg-indigo-100 text-indigo-800',
+  rejected: 'bg-rose-100 text-rose-800',
+}
+
 const buttonBase =
-  'rounded px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50'
 
 export default function DecisionButtons({
   jobId,
@@ -66,70 +75,90 @@ export default function DecisionButtons({
   }
 
   return (
-    <section aria-label="Decision" className="space-y-3 rounded border border-gray-200 p-4">
-      <div className="flex items-center gap-2">
-        <h2 className="text-lg font-semibold">Decision</h2>
-        <span data-testid="review-state" className="text-sm text-gray-600">
-          {stateText[state]}
-        </span>
-      </div>
+    <section
+      aria-label="Decision"
+      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/60"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold">Decision</h2>
+            <span
+              data-testid="review-state"
+              className={cx('rounded-full px-2.5 py-0.5 text-xs font-semibold', stateTone[state])}
+            >
+              {stateText[state]}
+            </span>
+          </div>
+          <p className="mt-1 text-sm text-slate-500">
+            {editedCode !== null
+              ? 'Your edit is re-run against the COBOL outputs on every test input before it is saved.'
+              : 'The decision is stored with the run and its parity evidence.'}
+          </p>
+        </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        {editedCode !== null ? (
-          <button
-            type="button"
-            onClick={submitEdit}
-            disabled={busy}
-            className={`${buttonBase} bg-blue-600 text-white hover:bg-blue-700`}
-          >
-            Accept with edits
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={accept}
-            disabled={busy}
-            className={`${buttonBase} bg-green-700 text-white hover:bg-green-800`}
-          >
-            Accept
-          </button>
-        )}
-
-        {confirmingReject ? (
-          <>
-            <span className="text-sm">Reject this port?</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {editedCode !== null ? (
             <button
               type="button"
-              onClick={reject}
+              onClick={submitEdit}
               disabled={busy}
-              className={`${buttonBase} bg-red-700 text-white hover:bg-red-800`}
+              className={`${buttonBase} bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500`}
             >
-              Yes, reject
+              <Icon name="check" className="h-4 w-4" />
+              Accept with edits
             </button>
+          ) : (
             <button
               type="button"
-              onClick={() => setConfirmingReject(false)}
-              className={`${buttonBase} border border-gray-300 hover:bg-gray-50`}
+              onClick={accept}
+              disabled={busy}
+              className={`${buttonBase} bg-emerald-600 text-white shadow-sm shadow-emerald-600/30 hover:bg-emerald-500`}
             >
-              Cancel
+              <Icon name="check" className="h-4 w-4" />
+              Accept
             </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setConfirmingReject(true)}
-            disabled={busy}
-            className={`${buttonBase} border border-red-300 text-red-800 hover:bg-red-50`}
-          >
-            Reject
-          </button>
-        )}
+          )}
 
-        {busy ? <Spinner /> : null}
+          {confirmingReject ? (
+            <>
+              <span className="text-sm font-medium text-slate-700">Reject this port?</span>
+              <button
+                type="button"
+                onClick={reject}
+                disabled={busy}
+                className={`${buttonBase} bg-rose-600 text-white hover:bg-rose-500`}
+              >
+                Yes, reject
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmingReject(false)}
+                className={`${buttonBase} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmingReject(true)}
+              disabled={busy}
+              className={`${buttonBase} border border-rose-200 bg-white text-rose-700 hover:bg-rose-50`}
+            >
+              <Icon name="x" className="h-4 w-4" />
+              Reject
+            </button>
+          )}
+
+          {busy ? <Spinner /> : null}
+        </div>
       </div>
 
       {reviewJob.isError ? (
-        <ErrorState error={reviewJob.error} onRetry={lastAction ?? undefined} />
+        <div className="mt-4">
+          <ErrorState error={reviewJob.error} onRetry={lastAction ?? undefined} />
+        </div>
       ) : null}
     </section>
   )

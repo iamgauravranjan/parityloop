@@ -2,14 +2,17 @@ import { useState } from 'react'
 import { useParams } from 'react-router-dom'
 import CodePanel from '../../components/CodePanel'
 import DecisionButtons from '../../components/DecisionButtons'
+import { Icon } from '../../components/icons'
 import JobGate from '../../components/JobGate'
+import { Card, PageHeader, Pill } from '../../components/ui'
+import { buttonClasses, cx } from '../../components/styles'
 import type { components } from '../../api/types'
 import type { Job } from '../../api/schemas'
 
-const severityClasses: Record<components['schemas']['Trap']['severity'], string> = {
-  low: 'bg-green-100 text-green-800',
-  medium: 'bg-yellow-100 text-yellow-800',
-  high: 'bg-red-100 text-red-800',
+const severityTone: Record<components['schemas']['Trap']['severity'], 'emerald' | 'amber' | 'rose'> = {
+  low: 'emerald',
+  medium: 'amber',
+  high: 'rose',
 }
 
 export default function ReviewPage() {
@@ -30,28 +33,62 @@ function ReviewContent({ job }: { job: Job }) {
   const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null)
   const selectedRule = rules.find((rule) => rule.id === selectedRuleId)
   const rulesNeedingReview = rules.filter((rule) => rule.needs_review)
+  const parity = job.parity
+  const edited = pythonCode !== (job.python_code ?? '')
 
   return (
     <div className="space-y-8">
+      <PageHeader
+        eyebrow={`Run ${job.job_id}`}
+        title="Human review"
+        subtitle="Check the business rules Gemini found, compare the original with the port, then accept, edit or reject. Select a rule to highlight its COBOL lines."
+        actions={
+          parity ? (
+            <Pill tone={parity.matched === parity.records ? 'emerald' : 'rose'} className="px-3 py-1 text-sm">
+              <Icon name="scale" className="h-3.5 w-3.5" />
+              {parity.matched}/{parity.records} test inputs matched
+            </Pill>
+          ) : null
+        }
+      />
+
       {rulesNeedingReview.length > 0 && (
-        <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-yellow-900">
-          This job has rules that need review: {rulesNeedingReview.length}
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900">
+          <Icon name="user" className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <p>
+            <span className="font-semibold">This job has rules that need review: {rulesNeedingReview.length}.</span>{' '}
+            <span className="text-amber-800">They involve rounding, truncation or other behaviour a person should confirm.</span>
+          </p>
         </div>
       )}
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <div className="space-y-2">
-          <h2 className="text-lg font-semibold">COBOL</h2>
+
+      <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold">COBOL</h2>
+              <Pill>original</Pill>
+            </div>
+            {selectedRule ? (
+              <span className="text-xs text-slate-500">
+                Showing {selectedRule.id}: lines {selectedRule.cobol_lines.join(', ')}
+              </span>
+            ) : null}
+          </div>
           <CodePanel
             language="cobol"
             code={job.cobol_source ?? ''}
             readOnly
             highlightLines={selectedRule?.cobol_lines ?? []}
-            height="360px"
+            height="440px"
           />
-        </div>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold">Python</h2>
+        </Card>
+        <Card className="overflow-hidden">
+          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold">Python</h2>
+              {edited ? <Pill tone="amber">edited by you</Pill> : <Pill tone="violet">port by Gemini</Pill>}
+            </div>
             {isEditing ? (
               <div className="flex gap-2">
                 <button
@@ -60,15 +97,11 @@ function ReviewContent({ job }: { job: Job }) {
                     setPythonCode(editedCode)
                     setIsEditing(false)
                   }}
-                  className="rounded bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
+                  className={cx(buttonClasses.primary, 'px-3 py-1.5')}
                 >
                   Done editing
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setIsEditing(false)}
-                  className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50"
-                >
+                <button type="button" onClick={() => setIsEditing(false)} className={cx(buttonClasses.secondary, 'px-3 py-1.5')}>
                   Cancel
                 </button>
               </div>
@@ -79,7 +112,7 @@ function ReviewContent({ job }: { job: Job }) {
                   setEditedCode(pythonCode)
                   setIsEditing(true)
                 }}
-                className="rounded border border-gray-300 px-3 py-1.5 text-sm font-medium hover:bg-gray-50"
+                className={cx(buttonClasses.secondary, 'px-3 py-1.5')}
               >
                 Edit Python
               </button>
@@ -90,81 +123,90 @@ function ReviewContent({ job }: { job: Job }) {
             code={isEditing ? editedCode : pythonCode}
             readOnly={!isEditing}
             onChange={setEditedCode}
-            height="360px"
+            height="440px"
           />
-        </div>
+        </Card>
       </section>
 
-      <DecisionButtons
-        jobId={job.job_id}
-        review={job.review}
-        editedCode={pythonCode !== (job.python_code ?? '') ? pythonCode : null}
-      />
+      <DecisionButtons jobId={job.job_id} review={job.review} editedCode={edited ? pythonCode : null} />
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Rules</h2>
-        {rules.length === 0 ? (
-          <p className="text-sm text-gray-500">No rules to review.</p>
-        ) : (
-          <div className="space-y-2">
-            {rules.map((rule) => {
-              const isSelected = rule.id === selectedRuleId
-              return (
-                <button
-                  key={rule.id}
-                  data-testid={`rule-${rule.id}`}
-                  type="button"
-                  aria-pressed={isSelected}
-                  onClick={() => setSelectedRuleId(rule.id)}
-                  className={`block w-full rounded border p-3 text-left ${
-                    isSelected ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50'
-                  }`}
-                >
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{rule.id}</span>
-                    <span>{rule.text}</span>
-                    {rule.needs_review && (
-                      <span className="rounded bg-yellow-100 px-2 py-0.5 text-xs font-medium text-yellow-800">
-                        Needs review
-                      </span>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Rules</h2>
+          {rules.length === 0 ? (
+            <p className="text-sm text-slate-500">No rules to review.</p>
+          ) : (
+            <div className="space-y-2.5">
+              {rules.map((rule) => {
+                const isSelected = rule.id === selectedRuleId
+                return (
+                  <button
+                    key={rule.id}
+                    data-testid={`rule-${rule.id}`}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setSelectedRuleId(rule.id)}
+                    className={cx(
+                      'block w-full rounded-2xl border p-4 text-left transition',
+                      isSelected
+                        ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500'
+                        : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm',
                     )}
-                  </span>
-                  <span className="mt-1 block text-sm text-gray-600">
-                    COBOL lines: {rule.cobol_lines.join(', ')}
-                  </span>
-                  {rule.needs_review && rule.reason && (
-                    <span className="mt-1 block text-sm text-gray-700">{rule.reason}</span>
-                  )}
-                </button>
-              )
-            })}
-          </div>
-        )}
-      </section>
+                  >
+                    <span className="flex items-start gap-3">
+                      <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-slate-900 px-1.5 font-mono text-xs font-semibold text-white">
+                        {rule.id}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-slate-900">{rule.text}</span>
+                        <span className="mt-2 flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-xs text-slate-500">
+                            COBOL lines: {rule.cobol_lines.join(', ')}
+                          </span>
+                          {rule.needs_review && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                              Needs review
+                            </span>
+                          )}
+                        </span>
+                        {rule.needs_review && rule.reason && (
+                          <span className="mt-2 block rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                            {rule.reason}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold">Traps</h2>
-        {traps.length === 0 ? (
-          <p className="text-sm text-gray-500">No traps detected.</p>
-        ) : (
-          <ul className="space-y-2">
-            {traps.map((trap, index) => (
-              <li
-                key={`${trap.line}-${trap.type}-${index}`}
-                className="flex flex-wrap items-center gap-2 rounded border border-gray-200 p-3"
-              >
-                <span>Line {trap.line}</span>
-                <span>{trap.type}</span>
-                <span
-                  className={`rounded px-2 py-0.5 text-xs font-medium ${severityClasses[trap.severity]}`}
-                >
-                  {trap.severity}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Traps</h2>
+          {traps.length === 0 ? (
+            <p className="text-sm text-slate-500">No traps detected.</p>
+          ) : (
+            <Card>
+              <ul className="divide-y divide-slate-100">
+                {traps.map((trap, index) => (
+                  <li key={`${trap.line}-${trap.type}-${index}`} className="flex items-center gap-3 px-4 py-3">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                      <Icon name="alert" className="h-4 w-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-slate-900">{trap.type}</span>
+                      <span className="block font-mono text-xs text-slate-500">Line {trap.line}</span>
+                    </span>
+                    <Pill tone={severityTone[trap.severity]}>{trap.severity}</Pill>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

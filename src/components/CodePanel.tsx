@@ -44,14 +44,37 @@ export default function CodePanel({
   const [editorMounted, setEditorMounted] = useState(false)
 
   const beforeMount: BeforeMount = (monaco) => {
+    monaco.editor.defineTheme('parityloop', {
+      base: 'vs-dark',
+      inherit: true,
+      rules: [
+        { token: 'comment', foreground: '64748b', fontStyle: 'italic' },
+        { token: 'keyword', foreground: 'a5b4fc' },
+        { token: 'type', foreground: 'f9a8d4' },
+        { token: 'string', foreground: '86efac' },
+        { token: 'number', foreground: 'fcd34d' },
+      ],
+      colors: {
+        'editor.background': '#0b1120',
+        'editorLineNumber.foreground': '#475569',
+        'editorLineNumber.activeForeground': '#cbd5e1',
+        'editorGutter.background': '#0b1120',
+      },
+    })
     if (!monaco.languages.getLanguages().some(({ id }: { id: string }) => id === 'cobol')) {
       monaco.languages.register({ id: 'cobol' })
       monaco.languages.setMonarchTokensProvider('cobol', {
+        ignoreCase: true,
         tokenizer: {
           root: [
-            [/\b(IDENTIFICATION|DIVISION|PROCEDURE|COMPUTE|MOVE|ADD|IF|ELSE|END-IF|PERFORM|PIC)\b/i, 'keyword'],
+            [/^.{6}\*.*$/, 'comment'],
+            [/\b(PIC|PICTURE|VALUE|SIGN|LEADING|TRAILING|SEPARATE|COMP-3|COMP|REDEFINES|OCCURS)\b/, 'type'],
+            [
+              /\b(IDENTIFICATION|ENVIRONMENT|DATA|PROCEDURE|DIVISION|SECTION|PROGRAM-ID|FILE-CONTROL|SELECT|ASSIGN|ORGANIZATION|LINE|SEQUENTIAL|FD|WORKING-STORAGE|FILE|INPUT-OUTPUT|COMPUTE|MOVE|ADD|SUBTRACT|MULTIPLY|DIVIDE|GIVING|REMAINDER|ROUNDED|ON|SIZE|ERROR|END-COMPUTE|IF|ELSE|END-IF|EVALUATE|WHEN|OTHER|END-EVALUATE|PERFORM|VARYING|FROM|BY|UNTIL|END-PERFORM|READ|AT|END|NOT|END-READ|OPEN|CLOSE|INPUT|OUTPUT|DISPLAY|STOP|RUN|TO|AND|OR)\b/,
+              'keyword',
+            ],
             [/"[^"]*"/, 'string'],
-            [/\d+/, 'number'],
+            [/\b\d+(\.\d+)?\b/, 'number'],
           ],
         },
       })
@@ -78,12 +101,23 @@ export default function CodePanel({
     <Editor
       value={code}
       language={language}
-      theme="vs-dark"
+      theme="parityloop"
       height={height}
       beforeMount={beforeMount}
       onMount={onMount}
       onChange={(value) => onChange?.(value ?? '')}
-      options={{ lineNumbers: 'on', minimap: { enabled: false }, readOnly }}
+      options={{
+        lineNumbers: 'on',
+        minimap: { enabled: false },
+        readOnly,
+        fontFamily: '"JetBrains Mono", Consolas, monospace',
+        fontSize: 13,
+        lineHeight: 20,
+        padding: { top: 12, bottom: 12 },
+        scrollBeyondLastLine: false,
+        renderLineHighlight: 'none',
+        smoothScrolling: true,
+      }}
     />
   )
 }
