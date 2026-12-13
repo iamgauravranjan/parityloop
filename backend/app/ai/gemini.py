@@ -27,6 +27,13 @@ from .interface import AIError, Analysis, InputField, Mismatch, Rule, Translatio
 
 log = logging.getLogger('parityloop.gemini')
 
+try:  # google-genai 3.x sends requests with httpx2; older versions use httpx
+    import httpx2
+
+    NETWORK_ERRORS: tuple[type[BaseException], ...] = (httpx.HTTPError, httpx2.HTTPError, OSError)
+except ImportError:  # pragma: no cover
+    NETWORK_ERRORS = (httpx.HTTPError, OSError)
+
 DEFAULT_MODEL = 'gemini-3.8-flash'
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 ATTEMPTS = 3
@@ -107,8 +114,11 @@ class GeminiModernizer:
                 response = self._client.models.generate_content(model=self.model, contents=prompt, config=config)
             except errors.APIError as exc:
                 last_error = self._map_api_error(exc)
-            except (httpx.HTTPError, OSError) as exc:
+            except NETWORK_ERRORS as exc:
                 last_error = AIError('GEMINI_UNAVAILABLE', f'Could not reach Gemini ({type(exc).__name__}).')
+            except Exception as exc:  # noqa: BLE001 - an SDK failure must not crash the job
+                log.exception('Unexpected error from the Gemini SDK')
+                last_error = AIError('GEMINI_UNAVAILABLE', f'Gemini call failed ({type(exc).__name__}).')
             else:
                 usage = self._usage(response, time.monotonic() - started)
                 try:

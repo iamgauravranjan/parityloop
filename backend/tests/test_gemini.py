@@ -167,3 +167,19 @@ def test_repair_loop_with_gemini_replies():
     repair_request = client.calls[2].contents
     assert 'simplest inputs we found that still fail' in repair_request
     assert 'Python printed' in repair_request and 'rounded=False' in repair_request
+
+
+def test_network_drop_is_retried():
+    import httpx2
+
+    drop = httpx2.RemoteProtocolError('Server disconnected without sending a response.')
+    m, client = modernizer(drop, reply({'python_code': 'def run(records):\n    return []\n'}))
+    assert m.one_shot('X').python_code.startswith('def run')
+    assert len(client.calls) == 2
+
+
+def test_unexpected_sdk_error_becomes_unavailable():
+    m, _ = modernizer(ValueError('odd'), ValueError('odd'), ValueError('odd'))
+    with pytest.raises(AIError) as caught:
+        m.one_shot('X')
+    assert caught.value.code == 'GEMINI_UNAVAILABLE'
