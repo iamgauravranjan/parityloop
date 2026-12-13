@@ -107,3 +107,25 @@ def test_published_evaluation_is_the_fallback(tmp_path):
     assert load_latest(empty, published).runs[0].name == 'ParityLoop'
     assert load_latest(empty, tmp_path / 'missing.json').runs == []
     assert main(['--publish']) == 2  # tests run with the offline fake
+
+
+@needs_cobc
+def test_evaluation_waits_out_rate_limits(tmp_path):
+    from app.ai.fake import FakeModernizer
+    from app.ai.interface import AIError
+    from app.evaluation import evaluate
+
+    class Limited(FakeModernizer):
+        calls = 0
+
+        def one_shot(self, cobol_source):
+            Limited.calls += 1
+            if Limited.calls == 1:
+                raise AIError('GEMINI_RATE_LIMIT', 'quota')
+            return super().one_shot(cobol_source)
+
+    waits = []
+    cfg = type(settings)(**{**vars(settings), 'work_dir': tmp_path})
+    result = evaluate(Limited(), cfg, sleep=waits.append)
+    assert waits == [65.0]
+    assert result.runs[1].parity_percent == '100.0'

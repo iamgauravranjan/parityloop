@@ -12,12 +12,13 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
 from .ai import get_modernizer
-from .ai.interface import Modernizer
+from .ai.interface import AIError, Modernizer
 from .config import BACKEND_DIR, Settings, settings
 from .models import EvalRow, Evaluation
 from .parity import compare
@@ -60,35 +61,62 @@ def load_latest(cfg: Settings = settings, published: Path = PUBLISHED) -> Evalua
     return Evaluation(runs=[])
 
 
-def evaluate(modernizer: Modernizer | None = None, cfg: Settings = settings) -> Evaluation:
+RATE_LIMIT_WAIT = 65.0  # seconds; free-tier quotas are per minute
+RATE_LIMIT_TRIES = 4
+
+
+def _sample(sample: Path, modernizer: Modernizer, cfg: Settings) -> tuple[Totals, Totals, str]:
+    """Baseline and full loop for one sample folder."""
+    source = (sample / 'program.cbl').read_text(encoding='utf-8')
+    input_path = sample / 'input.txt'
+    records = check_records(input_path.read_bytes(), 10_000_000)
+    expected = cobol_outputs(source, input_path, cfg)
+
+    started = time.monotonic()
+    one = modernizer.one_shot(source)
+    run = run_python(one.python_code, input_path, cfg)
+    result = compare(records, expected, run.lines, run.error)
+    baseline = Totals(
+        len(records), result.parity.matched, time.monotonic() - started, one.usage.tokens, one.usage.cost_usd
+    )
+
+    full = repair_loop(source, records, input_path, expected, modernizer, cfg, cfg.max_attempts)
+    loop = Totals(len(records), full.comparison.parity.matched, full.seconds, full.tokens, full.cost_usd)
+    line = (
+        f'{sample.name}: one-shot {result.parity.matched}/{len(records)}, '
+        f'ParityLoop {full.comparison.parity.matched}/{len(records)} in {len(full.attempts)} attempts'
+    )
+    return baseline, loop, line
+
+
+def _add(total: Totals, part: Totals) -> None:
+    total.records += part.records
+    total.matched += part.matched
+    total.seconds += part.seconds
+    total.tokens += part.tokens
+    total.cost += part.cost
+
+
+def evaluate(
+    modernizer: Modernizer | None = None,
+    cfg: Settings = settings,
+    sleep: Callable[[float], None] = time.sleep,
+) -> Evaluation:
     modernizer = modernizer or get_modernizer()
     baseline, loop = Totals(), Totals()
     for sample in sorted(p for p in cfg.samples_dir.iterdir() if (p / 'program.cbl').exists()):
-        source = (sample / 'program.cbl').read_text(encoding='utf-8')
-        input_path = sample / 'input.txt'
-        records = check_records(input_path.read_bytes(), 10_000_000)
-        expected = cobol_outputs(source, input_path, cfg)
-
-        started = time.monotonic()
-        one = modernizer.one_shot(source)
-        run = run_python(one.python_code, input_path, cfg)
-        result = compare(records, expected, run.lines, run.error)
-        baseline.records += len(records)
-        baseline.matched += result.parity.matched
-        baseline.seconds += time.monotonic() - started
-        baseline.tokens += one.usage.tokens
-        baseline.cost += one.usage.cost_usd
-
-        full = repair_loop(source, records, input_path, expected, modernizer, cfg, cfg.max_attempts)
-        loop.records += len(records)
-        loop.matched += full.comparison.parity.matched
-        loop.seconds += full.seconds
-        loop.tokens += full.tokens
-        loop.cost += full.cost_usd
-        print(
-            f'{sample.name}: one-shot {result.parity.matched}/{len(records)}, '
-            f'ParityLoop {full.comparison.parity.matched}/{len(records)} in {len(full.attempts)} attempts'
-        )
+        for attempt in range(1, RATE_LIMIT_TRIES + 1):
+            try:
+                one, full, line = _sample(sample, modernizer, cfg)
+                break
+            except AIError as exc:
+                if exc.code != 'GEMINI_RATE_LIMIT' or attempt == RATE_LIMIT_TRIES:
+                    raise
+                print(f'{sample.name}: rate limited, waiting {RATE_LIMIT_WAIT:.0f}s ({attempt}/{RATE_LIMIT_TRIES})')
+                sleep(RATE_LIMIT_WAIT)
+        _add(baseline, one)
+        _add(loop, full)
+        print(line, flush=True)
 
     evaluation = Evaluation(runs=[baseline.row(f'One-shot baseline ({modernizer.model_name})'), loop.row('ParityLoop')])
     result_path(cfg).write_text(evaluation.model_dump_json(indent=2), encoding='utf-8')
