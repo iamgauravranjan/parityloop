@@ -26,5 +26,5 @@ test('review, parity, and comparison screens work', async ({ page }) => {
   await page.getByRole('link', { name: 'Compare' }).click()
   await expect(page.getByRole('row', { name: /One-shot Gemini baseline/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /ParityLoop/ })).toBeVisible()
-  await expect(page.getByText('100.0%', { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /ParityLoop/ })).toContainText('100.0%')
 })
