@@ -9,11 +9,11 @@ from app.config import settings
 from app.main import app
 
 client = TestClient(app)
-SAMPLE = settings.samples_dir / 'interest'
+SAMPLE = settings.samples_dir / 'tds'
 needs_cobc = pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
 
 
-def upload(cobol_name='interest.cbl', cobol=None, records=None):
+def upload(cobol_name='tds.cbl', cobol=None, records=None):
     files = {
         'cobol_file': (cobol_name, cobol if cobol is not None else (SAMPLE / 'program.cbl').read_bytes()),
         'input_file': ('input.txt', records if records is not None else (SAMPLE / 'input.txt').read_bytes()),

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-const sample = 'backend/samples/interest'
+const sample = 'backend/samples/tds'
 
 test('real backend: upload, repair loop, attempts, parity, accept', async ({ page }) => {
   await page.goto('/')

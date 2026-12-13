@@ -1,7 +1,8 @@
-"""Writes the synthetic input.txt for each sample (not `interest`, whose input is fixed).
+"""Writes the synthetic input.txt for each sample.
 
 Run from backend/:  python samples/make_inputs.py
 Deterministic: the same seed gives the same files. All data is made up.
+Each maker starts with hand-picked edge cases, then fills up with random records.
 """
 
 from __future__ import annotations
@@ -21,102 +22,188 @@ def ident(prefix: str, n: int) -> str:
     return f'{prefix}{n:04d}'
 
 
-def signed_sep(cents: int) -> str:
+def signed_sep(paise: int) -> str:
     """S9(7)V99 SIGN LEADING SEPARATE: sign then 9 digits."""
-    return ('-' if cents < 0 else '+') + num(abs(cents), 9)
+    return ('-' if paise < 0 else '+') + num(abs(paise), 9)
 
 
-def overdraft(rng: random.Random) -> list[str]:
-    edges = [0, -1, -50000, -50001, -333333, -9999999, -999999999, 100, 999999999, -66667, -3333334]
-    rows = []
-    for n in range(COUNT):
-        cents = edges[n] if n < len(edges) else rng.choice([-1, 1, -1]) * rng.randint(0, 600000)
-        tier = 'BPS'[n % 3]
-        rows.append(ident('ODA', n) + signed_sep(cents) + tier)
-    return rows
-
-
-def compound(rng: random.Random) -> list[str]:
-    edges = [(0, 500, 12), (100, 1, 1), (99999999, 1200, 120), (1, 9999, 0), (50, 500, 360), (12345678, 425, 60)]
-    rows = []
-    for n in range(COUNT):
-        p, r, m = edges[n] if n < len(edges) else (rng.randint(0, 50000000), rng.randint(0, 1200), rng.randint(0, 120))
-        rows.append(ident('CMP', n) + num(p, 9) + num(r, 5) + num(m, 3))
-    return rows
-
-
-def loan(rng: random.Random) -> list[str]:
-    edges = [(100000, 1000, 0), (100, 0, 7), (999999999, 9999, 360), (1, 1, 3), (1000000, 875, 36), (333333, 333, 9)]
-    rows = []
-    for n in range(COUNT):
-        p, r, t = edges[n] if n < len(edges) else (rng.randint(0, 99999999), rng.randint(0, 1800), rng.randint(1, 360))
-        rows.append(ident('LON', n) + num(p, 9) + num(r, 5) + num(t, 3))
-    return rows
-
-
-def deposit(rng: random.Random) -> list[str]:
+def emi(rng: random.Random) -> list[str]:
+    # principal in paise, annual rate x100 (10.50% -> 1050), months
     edges = [
-        (100000, 700, 0, 365),
-        (100000, 700, 365, 365),
-        (999999999, 9999, 9999, 9999),
-        (1, 1, 1, 2),
-        (5000000, 650, 29, 30),
+        (100000000, 1050, 240),  # 10 lakh at 10.5% for 20 years
+        (50000000, 0, 12),  # interest-free: EMI is principal / months, rounded
+        (50000000, 0, 7),
+        (100000, 1200, 0),  # term 0 is treated as 1
+        (499999999, 2400, 360),  # biggest principal, highest rate, longest term
+        (1, 1, 1),
+        (2500000, 899, 36),
     ]
     rows = []
     for n in range(COUNT):
-        a, r, d, t = (
+        p, r, m = (
             edges[n]
             if n < len(edges)
-            else (
-                rng.randint(0, 99999999),
-                rng.randint(0, 900),
-                rng.randint(0, 1825),
-                rng.choice([90, 180, 365, 730, 1095]),
-            )
+            else (rng.randint(1000000, 500000000), rng.choice([0, rng.randint(650, 2400)]), rng.randint(1, 360))
         )
-        rows.append(ident('FDP', n) + num(a, 9) + num(r, 5) + num(d, 4) + num(t, 4))
+        rows.append(ident('EMI', n) + num(p, 9) + num(r, 4) + num(m, 3))
     return rows
 
 
-def fx(rng: random.Random) -> list[str]:
+def ccdue(rng: random.Random) -> list[str]:
+    # outstanding (signed paise), paid (paise), days late
     edges = [
-        (100, 1000000, 150),  # 1.00 at rate 1: fee hits the 1.00 minimum
-        (50, 1000000, 150),  # 0.50 converted, fee 1.00, negative net
-        (0, 83250000, 150),
-        (999999999, 999999999, 9999),  # overflow
-        (12012012, 83250000, 150),  # 9,999,999.99: largest that fits
-        (12012013, 83250000, 150),  # 10,000,000.07: ON SIZE ERROR
-        (999999, 1, 0),
+        (0, 0, 10),  # nothing due
+        (-150000, 0, 5),  # credit balance: nothing due
+        (15000, 0, 3),  # outstanding below the 200 minimum: min due is the outstanding
+        (400000, 20000, 0),  # paid on time
+        (50000, 0, 4),  # exactly 500: no late fee
+        (50001, 0, 4),  # 500.01: first slab
+        (500000, 0, 1),  # exactly 5,000
+        (1000000, 0, 1),  # exactly 10,000
+        (2500000, 0, 1),  # exactly 25,000
+        (2500001, 0, 1),
+        (123457, 6172, 2),  # 5% is 61.7285: rounds to 61.73, then the 200 floor
+        (999999999, 4999999, 30),  # paid 1 paisa less than the minimum due
+        (999999999, 5000000, 30),
     ]
     rows = []
     for n in range(COUNT):
-        a, r, f = (
+        if n < len(edges):
+            o, p, d = edges[n]
+        else:
+            o = rng.choice([1, 1, 1, -1]) * rng.randint(0, 20000000)
+            due = max(o * 5 // 100, 20000)
+            p = rng.choice([0, due, max(due - 1, 0), rng.randint(0, 2 * due)])
+            d = rng.choice([0, 0, rng.randint(1, 90)])
+        rows.append(ident('CRD', n) + signed_sep(o) + num(p, 9) + num(d, 3))
+    return rows
+
+
+def rd(rng: random.Random) -> list[str]:
+    # instalment (paise), annual rate x100, months
+    edges = [
+        (500000, 700, 12),  # 5,000 a month for a year at 7%
+        (100, 650, 1),
+        (9999999, 1200, 120),  # biggest instalment, 10 years
+        (250000, 0, 24),  # 0% rate
+        (100000, 725, 0),  # no months
+        (333333, 711, 17),  # broken last quarter: 2 months of simple interest
+    ]
+    rows = []
+    for n in range(COUNT):
+        i, r, m = (
             edges[n]
             if n < len(edges)
             else (
-                rng.randint(0, 99999999),
-                rng.choice([rng.randint(1, 2000000), rng.randint(50000000, 160000000)]),
-                rng.randint(0, 400),
+                rng.randint(50000, 9999999),
+                rng.randint(500, 900),
+                rng.choice([6, 12, 24, 36, 60, rng.randint(1, 120)]),
             )
         )
-        rows.append(ident('TXN', n) + num(a, 9) + num(r, 9) + num(f, 4))
+        rows.append(ident('RDA', n) + num(i, 7) + num(r, 4) + num(m, 3))
     return rows
 
 
-def tiered(rng: random.Random) -> list[str]:
-    edges = [0, 1, 1000000, 1000001, 10000000, 10000001, 999999999, 4363637, 43636364]
+def atm(rng: random.Random) -> list[str]:
+    # balance (paise), amount (paise), withdrawals this month incl. this one, other bank, metro
+    edges = [
+        (1000000, 500000, 5, 'N', 'Y'),  # 5th at our ATM: still free
+        (1000000, 500000, 6, 'N', 'Y'),  # 6th: charged
+        (1000000, 500000, 3, 'Y', 'Y'),  # other bank metro: 3rd is free
+        (1000000, 500000, 4, 'Y', 'Y'),  # 4th is charged
+        (1000000, 500000, 4, 'Y', 'N'),  # non-metro: 5 free
+        (1000000, 1000000, 9, 'Y', 'Y'),  # exactly the balance
+        (1000000, 1000001, 1, 'N', 'N'),  # 1 paisa short: declined
+        (1000, 200000, 2, 'Y', 'Y'),  # decline fee pushes the balance negative
+    ]
     rows = []
     for n in range(COUNT):
-        cents = (
-            edges[n]
-            if n < len(edges)
-            else rng.choice([rng.randint(0, 1000000), rng.randint(0, 10000000), rng.randint(0, 999999999)])
-        )
-        rows.append(ident('TIR', n) + num(cents, 9))
+        if n < len(edges):
+            b, a, c, o, m = edges[n]
+        else:
+            b = rng.randint(0, 20000000)
+            a = rng.choice([1000000, 500000, 200000, rng.randint(10000, 2500000)])
+            c, o, m = rng.randint(1, 12), rng.choice('YN'), rng.choice('YN')
+        rows.append(ident('ATM', n) + num(b, 9) + num(a, 7) + num(c, 2) + o + m)
     return rows
 
 
-MAKERS = {'overdraft': overdraft, 'compound': compound, 'loan': loan, 'deposit': deposit, 'fx': fx, 'tiered': tiered}
+def cheque(rng: random.Random) -> list[str]:
+    # amount (paise), balance (paise), reason F/S/T, earlier returns this year
+    edges = [
+        (10000000, 5000000, 'F', 0),  # 0.25% of 1 lakh = 250: the 350 floor applies
+        (20000000, 0, 'F', 0),  # 2 lakh: 500
+        (30000000, 0, 'F', 0),  # 3 lakh: 750, exactly the cap
+        (30000400, 0, 'F', 0),  # 750.01: capped
+        (14000200, 100000, 'F', 1),  # 350.005: ROUNDED to 350.01
+        (14000200, 100000, 'F', 2),  # third return: plus 250
+        (999999999, 0, 'F', 5),  # 24,999.99 loses its high digit before the cap
+        (500000, 500000, 'S', 0),
+        (500000, 500000, 'T', 3),  # technical return: the bank's fault, no charge
+    ]
+    rows = []
+    for n in range(COUNT):
+        if n < len(edges):
+            a, b, r, c = edges[n]
+        else:
+            a = rng.choice([rng.randint(100000, 40000000), rng.randint(0, 999999999)])
+            b, r, c = rng.randint(0, 99999999), rng.choice('FFFST'), rng.randint(0, 6)
+        rows.append(ident('CHQ', n) + num(a, 9) + num(b, 9) + r + num(c, 2))
+    return rows
+
+
+def minbal(rng: random.Random) -> list[str]:
+    edges = [
+        (1000000, 'M'),  # exactly 10,000 in metro: no charge
+        (999999, 'M'),  # 1 paisa short
+        (0, 'M'),  # empty account: 600, the metro cap
+        (0, 'U'),
+        (0, 'R'),
+        (499992, 'U'),  # shortfall 0.08: 6% is 0.0048, rounds to 0.00
+        (499991, 'U'),  # shortfall 0.09: 0.0054 rounds to 0.01
+        (123456789, 'R'),
+    ]
+    rows = []
+    for n in range(COUNT):
+        b, a = (
+            edges[n]
+            if n < len(edges)
+            else (rng.choice([rng.randint(0, 1200000), rng.randint(0, 50000000)]), rng.choice('MMUR'))
+        )
+        rows.append(ident('SAV', n) + num(b, 9) + a)
+    return rows
+
+
+def tds(rng: random.Random) -> list[str]:
+    # deposit (paise), annual rate x10000 (7.25% -> 0725), senior, PAN on file
+    edges = [
+        (55172500, 725, 'N', 'Y'),  # quarterly interest 10,000.02: just over the limit
+        (55172000, 725, 'N', 'Y'),  # 9,999.93: just under
+        (68965600, 725, 'Y', 'Y'),  # 12,500.02 for a senior: over their limit
+        (68965600, 725, 'N', 'N'),  # same deposit, no PAN: 20%
+        (65840000, 750, 'N', 'Y'),  # TDS 1,234.50 rounds to 1,235 rupees
+        (999999999, 9999, 'N', 'N'),
+        (0, 725, 'N', 'Y'),
+        (100000, 1, 'Y', 'N'),
+        (80000000, 650, 'N', 'Y'),  # TDS 1,300.00 exactly
+    ]
+    rows = []
+    for n in range(200):
+        d, r, s, p = (
+            edges[n]
+            if n < len(edges)
+            else (
+                rng.choice([rng.randint(1000000, 50000000), rng.randint(50000000, 300000000)]),
+                rng.randint(550, 850),
+                rng.choice('NNY'),
+                rng.choice('YYYN'),
+            )
+        )
+        rows.append(ident('FDA', n) + num(d, 9) + num(r, 5) + s + p)
+    return rows
+
+
+MAKERS = {'emi': emi, 'ccdue': ccdue, 'rd': rd, 'atm': atm, 'cheque': cheque, 'minbal': minbal, 'tds': tds}
 
 
 def main() -> None:

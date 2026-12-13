@@ -1,7 +1,7 @@
 # ParityLoop
 
 Verified AI modernization of legacy COBOL. ParityLoop ports COBOL banking logic (interest,
-fees, loans) to Python with Gemini, runs both programs on the same input records, compares
+fees, loans, TDS) to Python with Gemini, runs both programs on the same input records, compares
 every output field as an exact decimal, repairs the Python until the outputs match, and
 leaves the final call to a human reviewer.
 
@@ -50,8 +50,8 @@ In a second terminal, the frontend against that backend:
 npm run dev:api
 ```
 
-Open http://localhost:5173 and upload `backend/samples/loan/program.cbl` with
-`backend/samples/loan/input.txt`. `npm run dev` runs the frontend on mock data instead.
+Open http://localhost:5173 and upload `backend/samples/emi/program.cbl` with
+`backend/samples/emi/input.txt`. `npm run dev` runs the frontend on mock data instead.
 
 ## Tests
 
@@ -74,13 +74,13 @@ hand-written reference port that matches GnuCOBOL on every record:
 
 | Folder | Program | What makes it hard to port |
 |---|---|---|
-| `interest` | INTCALC | ROUNDED monthly interest |
-| `overdraft` | ODFEE | SIGN LEADING SEPARATE input, EVALUATE, a fee cap, high digits dropped |
-| `compound` | CMPDINT | rounding every month, errors that build up |
-| `loan` | LOANEMI | truncated interest, rounded instalment, last-instalment adjustment, term 0 as 1 |
-| `deposit` | FDPENAL | DIVIDE ROUNDED, DIVIDE REMAINDER |
-| `fx` | FXFEE | ON SIZE ERROR, minimum fee, negative net |
-| `tiered` | TIERINT | intermediate truncation to 4 decimals, floating `$` output |
+| `tds` | TDSINT | TDS on FD interest: rounded twice (paisa, then rupee), limits for seniors and no PAN |
+| `emi` | EMICALC | reducing-balance EMI, growth factor truncated to 8 decimals every month, term 0 as 1 |
+| `ccdue` | CCMINDUE | signed SIGN LEADING SEPARATE balance, 5% with a 200 floor, EVALUATE late-fee slabs |
+| `rd` | RDMATURE | recurring deposit: quarterly ROUNDED interest, a broken last quarter truncated |
+| `atm` | ATMFEE | free-withdrawal limits by bank and city, decline fee, `PIC X(8)` status keeps its spaces |
+| `cheque` | CHQBOUNCE | returned cheque: a penalty of 10,000+ silently loses its high digit before the cap |
+| `minbal` | MINBAL | minimum-balance charge: 6% of the shortfall, capped by area, 18% GST |
 
 All code and data in this repository are synthetic or open source.
 

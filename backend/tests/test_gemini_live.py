@@ -17,12 +17,12 @@ pytestmark = pytest.mark.skipif(
 
 
 @pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
-def test_gemini_ports_the_interest_sample():
+def test_gemini_ports_the_tds_sample():
     from app.ai.gemini import GeminiModernizer
     from app.pipeline import cobol_outputs, repair_loop
     from app.validation import check_records
 
-    folder = settings.samples_dir / 'interest'
+    folder = settings.samples_dir / 'tds'
     source = (folder / 'program.cbl').read_text(encoding='utf-8')
     input_path = folder / 'input.txt'
     records = check_records(input_path.read_bytes(), 10_000_000)

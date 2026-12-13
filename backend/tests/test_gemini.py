@@ -14,7 +14,7 @@ from app.config import settings
 from app.pipeline import cobol_outputs, repair_loop
 from app.validation import check_records
 
-SAMPLE = settings.samples_dir / 'interest'
+SAMPLE = settings.samples_dir / 'tds'
 
 
 def reply(data, prompt_tokens=1000, output_tokens=400, thoughts=100):
@@ -172,7 +172,7 @@ def test_clean_code_leaves_plain_code_alone():
 
 @pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
 def test_repair_loop_with_gemini_replies():
-    reference = (SAMPLE.parent / 'interest' / 'reference.py').read_text(encoding='utf-8')
+    reference = (SAMPLE / 'reference.py').read_text(encoding='utf-8')
     wrong = reference.replace('rounded=True', 'rounded=False')
     m, client = modernizer(reply(ANALYSIS), reply({'python_code': wrong}), reply({'python_code': reference}))
     source = (SAMPLE / 'program.cbl').read_text(encoding='utf-8')

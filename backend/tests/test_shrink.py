@@ -7,7 +7,7 @@ from app.pipeline import cobol_outputs
 from app.runners.python import run_python
 from app.shrink import _key, shrink_failures, simpler_values
 
-SAMPLE = settings.samples_dir / 'interest'
+SAMPLE = settings.samples_dir / 'tds'
 
 
 def test_simpler_values_are_simpler_and_ordered():
@@ -33,12 +33,13 @@ def test_shrunk_records_still_fail_and_are_simpler():
     assert not result.passed
 
     layout = FakeModernizer().analyze(source).input_layout
-    assert [f.name for f in layout] == ['IN-ACCOUNT', 'IN-BALANCE', 'IN-RATE']
+    assert [f.name for f in layout] == ['IN-ACCOUNT', 'IN-DEPOSIT', 'IN-RATE', 'IN-SENIOR', 'IN-PAN']
     shrunk = shrink_failures(source, wrong, layout, result.mismatches, settings)
     assert shrunk, 'expected at least one record to shrink'
     for item in shrunk:
         original = records[item.record - 1]
         assert item.input_record != original
         assert item.input_record[:7] == original[:7]  # the account id is text, left alone
-        assert _key(item.input_record[7:]) < _key(original[7:])
+        assert item.input_record[21:] == original[21:]  # so are the Y/N flags
+        assert _key(item.input_record[7:21]) < _key(original[7:21])  # deposit and rate got simpler
         assert item.mismatches and all(m.input_record == item.input_record for m in item.mismatches)

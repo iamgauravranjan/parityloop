@@ -1,18 +1,18 @@
 // The bundled synthetic samples, imported as text straight from backend/samples.
-import compoundCobol from '../../../backend/samples/compound/program.cbl?raw'
-import compoundInput from '../../../backend/samples/compound/input.txt?raw'
-import depositCobol from '../../../backend/samples/deposit/program.cbl?raw'
-import depositInput from '../../../backend/samples/deposit/input.txt?raw'
-import fxCobol from '../../../backend/samples/fx/program.cbl?raw'
-import fxInput from '../../../backend/samples/fx/input.txt?raw'
-import interestCobol from '../../../backend/samples/interest/program.cbl?raw'
-import interestInput from '../../../backend/samples/interest/input.txt?raw'
-import loanCobol from '../../../backend/samples/loan/program.cbl?raw'
-import loanInput from '../../../backend/samples/loan/input.txt?raw'
-import overdraftCobol from '../../../backend/samples/overdraft/program.cbl?raw'
-import overdraftInput from '../../../backend/samples/overdraft/input.txt?raw'
-import tieredCobol from '../../../backend/samples/tiered/program.cbl?raw'
-import tieredInput from '../../../backend/samples/tiered/input.txt?raw'
+import atmCobol from '../../../backend/samples/atm/program.cbl?raw'
+import atmInput from '../../../backend/samples/atm/input.txt?raw'
+import ccdueCobol from '../../../backend/samples/ccdue/program.cbl?raw'
+import ccdueInput from '../../../backend/samples/ccdue/input.txt?raw'
+import chequeCobol from '../../../backend/samples/cheque/program.cbl?raw'
+import chequeInput from '../../../backend/samples/cheque/input.txt?raw'
+import emiCobol from '../../../backend/samples/emi/program.cbl?raw'
+import emiInput from '../../../backend/samples/emi/input.txt?raw'
+import minbalCobol from '../../../backend/samples/minbal/program.cbl?raw'
+import minbalInput from '../../../backend/samples/minbal/input.txt?raw'
+import rdCobol from '../../../backend/samples/rd/program.cbl?raw'
+import rdInput from '../../../backend/samples/rd/input.txt?raw'
+import tdsCobol from '../../../backend/samples/tds/program.cbl?raw'
+import tdsInput from '../../../backend/samples/tds/input.txt?raw'
 
 export type Sample = {
   id: string
@@ -23,13 +23,13 @@ export type Sample = {
 }
 
 export const samples: Sample[] = [
-  { id: 'interest', title: 'Savings interest', trap: 'ROUNDED monthly interest', cobol: interestCobol, input: interestInput },
-  { id: 'loan', title: 'Loan instalments', trap: 'Truncation, overflow, last-instalment fix', cobol: loanCobol, input: loanInput },
-  { id: 'fx', title: 'FX conversion fee', trap: 'ON SIZE ERROR, minimum fee', cobol: fxCobol, input: fxInput },
-  { id: 'overdraft', title: 'Overdraft fee', trap: 'Signed input, EVALUATE, fee cap', cobol: overdraftCobol, input: overdraftInput },
-  { id: 'compound', title: 'Compound interest', trap: 'Rounding every month', cobol: compoundCobol, input: compoundInput },
-  { id: 'deposit', title: 'Deposit penalty', trap: 'DIVIDE ROUNDED, REMAINDER', cobol: depositCobol, input: depositInput },
-  { id: 'tiered', title: 'Tiered interest', trap: '4-decimal slabs, $ output', cobol: tieredCobol, input: tieredInput },
+  { id: 'tds', title: 'TDS on FD interest', trap: 'Rounded twice: to the paisa, then the rupee', cobol: tdsCobol, input: tdsInput },
+  { id: 'emi', title: 'Loan EMI', trap: 'Growth factor truncated every month', cobol: emiCobol, input: emiInput },
+  { id: 'ccdue', title: 'Credit card dues', trap: 'Signed balance, 200 floor, late-fee slabs', cobol: ccdueCobol, input: ccdueInput },
+  { id: 'rd', title: 'RD maturity', trap: 'Quarterly ROUNDED, broken quarter truncated', cobol: rdCobol, input: rdInput },
+  { id: 'atm', title: 'ATM charges', trap: 'Free limits by bank and city, padded status', cobol: atmCobol, input: atmInput },
+  { id: 'cheque', title: 'Cheque bounce', trap: 'High digit lost before the cap', cobol: chequeCobol, input: chequeInput },
+  { id: 'minbal', title: 'Minimum balance fee', trap: '6% of shortfall, capped by area, GST', cobol: minbalCobol, input: minbalInput },
 ]
 
 export function recordCount(text: string): number {
