@@ -1,5 +1,6 @@
 """End-to-end API tests with the offline fake AI and the real GnuCOBOL compiler."""
 
+import json
 import time
 
 import pytest
@@ -129,3 +130,35 @@ def test_evaluation_waits_out_rate_limits(tmp_path):
     result = evaluate(Limited(), cfg, sleep=waits.append)
     assert waits == [65.0]
     assert result.runs[1].parity_percent == '100.0'
+
+
+@needs_cobc
+def test_evaluation_resumes_after_the_daily_quota(tmp_path):
+    from app.ai.fake import FakeModernizer
+    from app.ai.interface import AIError
+    from app.evaluation import QuotaUsedUp, detail_path, evaluate, progress_path
+
+    class DailyCap(FakeModernizer):
+        calls = 0
+        cap = 2  # one-shot calls allowed before the "day" runs out
+
+        def one_shot(self, cobol_source):
+            DailyCap.calls += 1
+            if DailyCap.calls > DailyCap.cap:
+                raise AIError('GEMINI_RATE_LIMIT', 'daily quota used up', retryable=False)
+            return super().one_shot(cobol_source)
+
+    cfg = type(settings)(**{**vars(settings), 'work_dir': tmp_path})
+    total = len([p for p in settings.samples_dir.iterdir() if (p / 'program.cbl').exists()])
+    with pytest.raises(QuotaUsedUp) as stopped:
+        evaluate(DailyCap(), cfg, sleep=lambda _: None)
+    assert (stopped.value.done, stopped.value.total) == (2, total)
+    assert progress_path(cfg).exists()
+
+    DailyCap.cap = 99  # the next day
+    calls_before = DailyCap.calls
+    result = evaluate(DailyCap(), cfg, sleep=lambda _: None)
+    assert DailyCap.calls - calls_before == total - 2  # the 2 saved programs are not run again
+    assert result.runs[1].parity_percent == '100.0'
+    assert not progress_path(cfg).exists()
+    assert len(json.loads(detail_path(cfg).read_text(encoding='utf-8'))['programs']) == total
