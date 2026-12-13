@@ -110,7 +110,7 @@ def evaluate(
                 one, full, line = _sample(sample, modernizer, cfg)
                 break
             except AIError as exc:
-                if exc.code != 'GEMINI_RATE_LIMIT' or attempt == RATE_LIMIT_TRIES:
+                if exc.code != 'GEMINI_RATE_LIMIT' or not exc.retryable or attempt == RATE_LIMIT_TRIES:
                     raise
                 print(f'{sample.name}: rate limited, waiting {RATE_LIMIT_WAIT:.0f}s ({attempt}/{RATE_LIMIT_TRIES})')
                 sleep(RATE_LIMIT_WAIT)

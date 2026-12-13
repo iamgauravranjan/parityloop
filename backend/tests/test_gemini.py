@@ -121,6 +121,26 @@ def test_rate_limit_is_retried_then_reported():
     assert len(client.calls) == 3
 
 
+def test_used_up_daily_quota_is_not_retried():
+    body = {
+        'error': {
+            'code': 429,
+            'message': 'quota exceeded',
+            'status': 'RESOURCE_EXHAUSTED',
+            'details': [
+                {'violations': [{'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'quotaValue': '20'}]},
+                {'retryDelay': '51442s'},
+            ],
+        }
+    }
+    m, client = modernizer(errors.ClientError(429, body))
+    with pytest.raises(AIError) as caught:
+        m.one_shot('X')
+    assert caught.value.code == 'GEMINI_RATE_LIMIT' and not caught.value.retryable
+    assert '20 requests a day' in caught.value.message and 'about 14 hours' in caught.value.message
+    assert len(client.calls) == 1
+
+
 def test_server_error_recovers_on_retry():
     busy = errors.ServerError(503, {'error': {'code': 503, 'message': 'overloaded', 'status': 'UNAVAILABLE'}})
     m, client = modernizer(busy, reply({'python_code': 'def run(records):\n    return []\n'}))

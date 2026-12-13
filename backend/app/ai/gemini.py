@@ -142,7 +142,7 @@ class GeminiModernizer:
         code = getattr(exc, 'code', None)
         detail = getattr(exc, 'message', None) or str(exc)
         if code == 429:
-            return AIError('GEMINI_RATE_LIMIT', 'Gemini rate limit reached. Wait a minute and try again.')
+            return _rate_limit_error(str(exc))
         if code in RETRYABLE_STATUS:
             return AIError('GEMINI_UNAVAILABLE', f'Gemini is unavailable right now ({code}). Try again.')
         return AIError('GEMINI_UNAVAILABLE', f'Gemini refused the request ({code}): {detail}', retryable=False)
@@ -236,3 +236,21 @@ def _layout(value: Any) -> list[InputField]:
         if isinstance(start, int) and isinstance(length, int) and start >= 0 and length > 0:
             fields.append(InputField(str(item.get('name') or '?'), start, length, str(item.get('pic') or '')))
     return fields
+
+
+def _rate_limit_error(detail: str) -> AIError:
+    """Tell a per-minute limit (worth retrying) from a used-up daily quota (not worth it)."""
+    if 'PerDay' not in detail:
+        return AIError('GEMINI_RATE_LIMIT', 'Gemini rate limit reached. Wait a minute and try again.')
+    limit = re.search(r"quotaValue['\"]?:\s*['\"]?(\d+)", detail)
+    delay = re.search(r"retryDelay['\"]?:\s*['\"]?(\d+)s", detail)
+    per_day = f' ({limit.group(1)} requests a day)' if limit else ''
+    when = ''
+    if delay:
+        hours = int(delay.group(1)) / 3600
+        when = f' It resets in about {round(hours)} hours.' if hours >= 1.5 else ' It resets within the hour.'
+    return AIError(
+        'GEMINI_RATE_LIMIT',
+        f"Gemini's daily free quota{per_day} is used up.{when} Enable billing on the API key to keep going now.",
+        retryable=False,
+    )
