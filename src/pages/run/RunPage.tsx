@@ -70,7 +70,11 @@ function pipelineSteps(job: Job): Step[] {
           ? `Attempt ${attempts.length + 1}: fixing shrunk failures`
           : repairs > 0
             ? `${repairs} repair${repairs === 1 ? '' : 's'} from shrunk failures`
-            : 'Not needed: first port matched',
+            : job.status === 'failed'
+              ? 'Did not run: the run stopped early'
+              : job.status === 'done'
+                ? 'Not needed: first port matched'
+                : 'Only if outputs differ',
       icon: 'repair',
       state: state(3),
     },

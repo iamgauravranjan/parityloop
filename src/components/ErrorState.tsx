@@ -18,7 +18,8 @@ export function ErrorState({ error, onRetry }: Props) {
   const known = error instanceof ApiRequestError
   const code = known ? error.code : 'UNKNOWN_ERROR'
   const message = known ? error.message : 'Something went wrong.'
-  const hint = hints[code]
+  // A used-up daily quota is not retryable, so the 'wait a moment' hint would be wrong.
+  const hint = code === 'GEMINI_RATE_LIMIT' && known && !error.retryable ? undefined : hints[code]
   const canRetry = Boolean(onRetry) && (known ? error.retryable : true)
 
   return (
