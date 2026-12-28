@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.5.0
+  version: 1.6.0
 servers:
   - url: http://localhost:8000
 paths:
@@ -70,6 +70,38 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/LogicReport" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/report.json:
+    get:
+      summary: Verification report of a finished run, as JSON
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The report
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/report.html:
+    get:
+      summary: The same report as one printable page
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The report
+          content:
+            text/html:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/jobs/{job_id}/review:
     post:
@@ -290,6 +322,50 @@ components:
         cost_usd: { type: string }
         python_code: { type: string }
         java_code: { type: string, description: Set instead of python_code on Java attempts }
+    CachedResult:
+      type: object
+      description: Set when Gemini failed and a port it made earlier was run again on these inputs instead
+      required: [model, saved_at, code, message]
+      properties:
+        model: { type: string }
+        saved_at: { type: string, format: date-time }
+        code: { type: string, description: The error Gemini failed with }
+        message: { type: string }
+    MoneyImpact:
+      type: object
+      description: What the first, unrepaired Python would have got wrong on the uploaded records
+      required: [records, wrong_records, total, fields, unreadable_records]
+      properties:
+        records: { type: integer }
+        wrong_records: { type: integer }
+        total: { type: string, description: Each wrong record counted once, with its largest difference }
+        largest:
+          type: object
+          required: [record, field, cobol, python, difference]
+          properties:
+            record: { type: integer }
+            field: { type: string }
+            cobol: { type: string }
+            python: { type: string }
+            difference: { type: string }
+        fields:
+          type: array
+          items:
+            type: object
+            required: [field, records, total]
+            properties:
+              field: { type: string }
+              records: { type: integer }
+              total: { type: string }
+        unreadable_records: { type: integer, description: Wrong records with no money amount to compare }
+    SourceFiles:
+      type: object
+      required: [cobol_name, cobol_sha256, input_name, input_sha256]
+      properties:
+        cobol_name: { type: string }
+        cobol_sha256: { type: string }
+        input_name: { type: string }
+        input_sha256: { type: string }
     JavaPort:
       type: object
       description: The same program ported to Java and checked against the same COBOL outputs. Runs after the Python port.
@@ -305,6 +381,7 @@ components:
         attempts:
           type: array
           items: { $ref: "#/components/schemas/Attempt" }
+        cached: { $ref: "#/components/schemas/CachedResult" }
         error: { $ref: "#/components/schemas/ApiError" }
     Review:
       type: object
@@ -312,6 +389,7 @@ components:
       properties:
         state: { type: string, enum: [pending, accepted, edited, rejected] }
         edited_code: { type: string, nullable: true }
+        decided_at: { type: string, format: date-time }
     ReviewRequest:
       type: object
       required: [decision]
@@ -342,6 +420,9 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Attempt" }
         java: { $ref: "#/components/schemas/JavaPort" }
+        money_impact: { $ref: "#/components/schemas/MoneyImpact" }
+        cached: { $ref: "#/components/schemas/CachedResult" }
+        source_files: { $ref: "#/components/schemas/SourceFiles" }
         review: { $ref: "#/components/schemas/Review" }
         error: { $ref: "#/components/schemas/ApiError" }
     Health:

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useJob } from '../api/hooks'
 import { ApiRequestError } from '../api/client'
 import type { Job } from '../api/schemas'
+import { CachedBanner } from './CachedBanner'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
 
@@ -45,5 +46,10 @@ export default function JobGate({ jobId, children }: Props) {
     return <ErrorState error={error} />
   }
 
-  return <>{children(data)}</>
+  return (
+    <>
+      <CachedBanner job={data} />
+      {children(data)}
+    </>
+  )
 }

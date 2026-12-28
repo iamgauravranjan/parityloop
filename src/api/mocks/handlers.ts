@@ -14,6 +14,21 @@ const fixtures: Record<string, Job> = {
   j_success: jobSchema.parse(success),
   j_repair_success: jobSchema.parse(repairSuccess),
   j_repair_failed: jobSchema.parse(repairFailed),
+  j_cached: jobSchema.parse({
+    ...repairSuccess,
+    job_id: 'j_cached',
+    cached: {
+      model: 'gemini-3.8-flash',
+      saved_at: '2026-12-12T10:05:00Z',
+      code: 'GEMINI_UNAVAILABLE',
+      message: 'Gemini is overloaded right now.',
+    },
+  }),
+  j_gemini_down: jobSchema.parse({
+    job_id: 'j_gemini_down',
+    status: 'failed',
+    error: { error: { code: 'GEMINI_UNAVAILABLE', message: 'Gemini is overloaded right now.', retryable: true } },
+  }),
 }
 
 const evaluation: Evaluation = {
@@ -55,6 +70,8 @@ export const handlers = [
 
     let jobId = 'j_success'
     if (name.includes('slow')) jobId = 'j_timeout'
+    else if (name.includes('cached')) jobId = 'j_cached'
+    else if (name.includes('down')) jobId = 'j_gemini_down'
     else if (name.includes('fail')) jobId = 'j_repair_failed'
     else if (name.includes('repair')) jobId = 'j_repair_success'
 
@@ -99,6 +116,15 @@ export const handlers = [
     params.jobId === 'j_repair_failed' ? HttpResponse.json(logic) : HttpResponse.json(notFound, { status: 404 }),
   ),
 
+  http.get('*/api/v1/jobs/:jobId/:report', ({ params }) => {
+    const job = fixtures[String(params.jobId)]
+    if (!job) return HttpResponse.json(notFound, { status: 404 })
+    const statement = `Verified on ${job.parity?.matched ?? 0} test inputs; not a proof of equivalence.`
+    if (params.report === 'report.json') return HttpResponse.json({ statement, job })
+    if (params.report === 'report.html') return HttpResponse.html(`<!doctype html><title>Mock report</title><p>${statement}</p>`)
+    return HttpResponse.json(notFound, { status: 404 })
+  }),
+
   http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {
     const jobId = String(params.jobId)
     const job = fixtures[jobId]
@@ -110,7 +136,7 @@ export const handlers = [
     }
 
     let review: Review
-    if (body.decision === 'accept') review = { state: 'accepted', edited_code: null }
+    if (body.decision === 'accept') review = { state: 'accepted', edited_code: null, decided_at: new Date().toISOString() }
     else if (body.decision === 'edit')
       review = { state: 'edited', edited_code: body.edited_code ?? null }
     else review = { state: 'rejected', edited_code: null }

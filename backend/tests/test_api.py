@@ -65,7 +65,9 @@ def test_job_repairs_until_outputs_match_then_review():
     good = job['python_code'] + '\n# reviewed by a human\n'
     edited = client.post(review, json={'decision': 'edit', 'edited_code': good})
     assert edited.status_code == 200
-    assert edited.json()['review'] == {'state': 'edited', 'edited_code': good}
+    saved = edited.json()['review']
+    assert saved.pop('decided_at').endswith('Z')
+    assert saved == {'state': 'edited', 'edited_code': good}
     rejected = client.post(f'/api/v1/jobs/{job["job_id"]}/review', json={'decision': 'reject'})
     assert rejected.json()['review']['state'] == 'rejected'
 

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useJob } from '../../api/hooks'
 import { ApiRequestError } from '../../api/client'
 import type { Job } from '../../api/schemas'
+import { CachedBanner } from '../../components/CachedBanner'
 import { ErrorState } from '../../components/ErrorState'
 import { Icon } from '../../components/icons'
 import type { IconName } from '../../components/icons'
@@ -11,6 +12,8 @@ import type { Step, StepState } from '../../components/PipelineSteps'
 import { StatusBadge } from '../../components/StatusBadge'
 import { Card, Pill, StatTile } from '../../components/ui'
 import { buttonClasses, cx } from '../../components/styles'
+import { MoneyImpactCard } from './MoneyImpactCard'
+import { ReportButtons } from './ReportButtons'
 import { sumDecimals } from '../attempts/sumDecimals'
 
 function UploadAgainLink() {
@@ -239,11 +242,14 @@ export default function RunPage() {
             <Pill tone="violet">
               <Icon name="spark" className="h-3 w-3" />
               {data.model}
+              {data.cached ? ' (cached)' : ''}
             </Pill>
           ) : null}
           {data.created_at ? <Pill>Started {new Date(data.created_at).toLocaleTimeString()}</Pill> : null}
         </div>
       </div>
+
+      <CachedBanner job={data} />
 
       <Card className="p-8">
         <PipelineSteps steps={pipelineSteps(data)} />
@@ -260,10 +266,16 @@ export default function RunPage() {
           <ErrorState
             error={
               data.error
-                ? new ApiRequestError(data.error.error.code, data.error.error.message, false, 0)
+                ? new ApiRequestError(data.error.error.code, data.error.error.message, data.error.error.retryable, 0)
                 : new Error('The run failed.')
             }
           />
+          {data.error?.error.code.startsWith('GEMINI_') ? (
+            <p className="mt-4 text-sm text-slate-600">
+              There is no cached port of this program to fall back on, so nothing was converted or verified. Your COBOL and
+              input files were accepted.
+            </p>
+          ) : null}
           <UploadAgainLink />
         </div>
       ) : null}
@@ -272,6 +284,7 @@ export default function RunPage() {
         <>
           <Verdict job={data} />
           <Stats job={data} />
+          <MoneyImpactCard job={data} />
           <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Run results">
             {resultLinks.map((link) => (
               <Link
@@ -290,6 +303,7 @@ export default function RunPage() {
               </Link>
             ))}
           </nav>
+          <ReportButtons jobId={data.job_id} javaRunning={data.java?.status === 'running'} />
         </>
       ) : null}
     </div>

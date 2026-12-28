@@ -74,6 +74,7 @@ def _usage(tokens: int) -> Usage:
 
 class FakeModernizer:
     model_name = 'offline-fake (no Gemini key)'
+    cacheable = False  # never shown later as a cached Gemini answer
 
     def analyze(self, cobol_source: str) -> Analysis:
         _reference(cobol_source)  # refuse unknown programs before doing any work

@@ -2,24 +2,29 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from .ai import active_ai, get_modernizer
+from .ai.interface import AIError
+from .cache import NoModernizer
 from .cobol_source import check_records_fit, read_input_file
 from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
-from .models import Evaluation, Health, Job, JobCreated, LogicReport, Review, ReviewRequest, RunOutputs
+from .models import Evaluation, Health, Job, JobCreated, LogicReport, Review, ReviewRequest, RunOutputs, SourceFiles
 from .parity import compare
 from .pipeline import run_job
+from .report import build_report, render_html
 from .runners.python import run_python
 from .runs import run_files
 from .store import JobStore
@@ -65,13 +70,23 @@ def dump(job: Job) -> dict:
 
 @app.post('/api/v1/jobs', status_code=202, response_model=JobCreated)
 async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)) -> JobCreated:
-    source = check_cobol(cobol_file.filename or '', await cobol_file.read(), settings.max_upload_bytes)
-    records = check_records(await input_file.read(), settings.max_upload_bytes)
+    cobol_bytes, input_bytes = await cobol_file.read(), await input_file.read()
+    source = check_cobol(cobol_file.filename or '', cobol_bytes, settings.max_upload_bytes)
+    records = check_records(input_bytes, settings.max_upload_bytes)
     check_records_fit(records, source, read_input_file(source))
     if store.active_count() >= settings.max_active_jobs:
         raise ApiError('GEMINI_RATE_LIMIT', 'Too many runs in progress. Retry in a moment.', retryable=True)
-    modernizer = get_modernizer()
-    job = store.create(source)
+    try:
+        modernizer = get_modernizer()
+    except AIError as exc:
+        modernizer = NoModernizer(exc)
+    names = SourceFiles(
+        cobol_name=cobol_file.filename or 'program.cbl',
+        cobol_sha256=hashlib.sha256(cobol_bytes).hexdigest(),
+        input_name=input_file.filename or 'input.txt',
+        input_sha256=hashlib.sha256(input_bytes).hexdigest(),
+    )
+    job = store.create(source, names)
     workers.submit(run_job, job.job_id, records, store, modernizer, settings)
     return JobCreated(job_id=job.job_id, status=job.status)
 
@@ -97,6 +112,25 @@ def get_logic(job_id: str) -> LogicReport:
     if report is None:
         raise ApiError('NOT_FOUND', 'Branch coverage was not measured for this run. Start a new run to see it.')
     return report
+
+
+def _report(job_id: str) -> dict:
+    job = store.get(job_id)
+    if job.status != 'done':
+        raise ApiError('INVALID_INPUT', 'The report is ready when the run is done.')
+    files = run_files(job_id, settings)
+    return build_report(job, files.outputs(), files.logic())
+
+
+@app.get('/api/v1/jobs/{job_id}/report.json')
+def get_report_json(job_id: str) -> JSONResponse:
+    headers = {'Content-Disposition': f'attachment; filename="parityloop-{job_id}.json"'}
+    return JSONResponse(_report(job_id), headers=headers)
+
+
+@app.get('/api/v1/jobs/{job_id}/report.html')
+def get_report_html(job_id: str) -> HTMLResponse:
+    return HTMLResponse(render_html(_report(job_id)))
 
 
 def check_edit(job_id: str, code: str) -> None:
@@ -143,6 +177,7 @@ def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
         j.review = Review(
             state=states[body.decision],  # type: ignore[arg-type]
             edited_code=body.edited_code if body.decision == 'edit' else None,
+            decided_at=datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
         )
 
     return JSONResponse(dump(store.update(job_id, decide)))

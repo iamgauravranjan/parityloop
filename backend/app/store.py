@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from .errors import ApiError
-from .models import ApiErrorBody, ErrorDetail, Job, Review
+from .models import ApiErrorBody, ErrorDetail, Job, Review, SourceFiles
 
 log = logging.getLogger('parityloop.store')
 
@@ -62,12 +62,13 @@ class JobStore:
         tmp.write_text(json.dumps(data), encoding='utf-8')
         os.replace(tmp, self._path)
 
-    def create(self, cobol_source: str) -> Job:
+    def create(self, cobol_source: str, source_files: SourceFiles | None = None) -> Job:
         job = Job(
             job_id='j_' + secrets.token_hex(6),
             status='queued',
             created_at=datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
             cobol_source=cobol_source,
+            source_files=source_files,
             review=Review(),
         )
         with self._lock:

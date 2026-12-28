@@ -143,18 +143,45 @@ export const attemptSchema = z.object({
   java_code: z.string().optional(),
 })
 
+export const cachedResultSchema = z.object({
+  model: z.string(),
+  saved_at: z.string(),
+  code: z.string(),
+  message: z.string(),
+})
+
+export const moneyImpactSchema = z.object({
+  records: z.number().int(),
+  wrong_records: z.number().int(),
+  total: z.string(),
+  largest: z
+    .object({ record: z.number().int(), field: z.string(), cobol: z.string(), python: z.string(), difference: z.string() })
+    .optional(),
+  fields: z.array(z.object({ field: z.string(), records: z.number().int(), total: z.string() })),
+  unreadable_records: z.number().int(),
+})
+
+export const sourceFilesSchema = z.object({
+  cobol_name: z.string(),
+  cobol_sha256: z.string(),
+  input_name: z.string(),
+  input_sha256: z.string(),
+})
+
 export const javaPortSchema = z.object({
   status: z.enum(['running', 'passed', 'failed', 'error']),
   java_code: z.string().optional(),
   parity: paritySchema.optional(),
   generated_parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
+  cached: cachedResultSchema.optional(),
   error: apiErrorSchema.optional(),
 })
 
 export const reviewSchema = z.object({
   state: z.enum(['pending', 'accepted', 'edited', 'rejected']),
   edited_code: z.string().nullable().optional(),
+  decided_at: z.string().optional(),
 })
 
 export const jobSchema = z.object({
@@ -169,6 +196,9 @@ export const jobSchema = z.object({
   parity: paritySchema.optional(),
   generated_parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
+  money_impact: moneyImpactSchema.optional(),
+  cached: cachedResultSchema.optional(),
+  source_files: sourceFilesSchema.optional(),
   java: javaPortSchema.optional(),
   review: reviewSchema.optional(),
   error: apiErrorSchema.optional(),
@@ -213,6 +243,8 @@ export type BoundaryCheck = z.infer<typeof boundaryCheckSchema>
 export type TrapCheck = z.infer<typeof trapCheckSchema>
 export type LogicReport = z.infer<typeof logicReportSchema>
 export type Attempt = z.infer<typeof attemptSchema>
+export type CachedResult = z.infer<typeof cachedResultSchema>
+export type MoneyImpact = z.infer<typeof moneyImpactSchema>
 export type JavaPort = z.infer<typeof javaPortSchema>
 export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>

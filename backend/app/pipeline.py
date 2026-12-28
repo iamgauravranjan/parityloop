@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
 from .ai.interface import AIError, Analysis, Modernizer
+from .cache import CachedModernizer, load, save_java, save_python
 from .config import Settings
 from .coverage import TestPlan, build_plan, scan_traps
 from .errors import ApiError
 from .logic import build_report
-from .models import ApiErrorBody, Attempt, ErrorDetail, JavaPort, Job, Rule, Trap
+from .models import ApiErrorBody, Attempt, CachedResult, ErrorDetail, JavaPort, Job, Rule, Trap
+from .money import money_impact
 from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import CobolProgram
@@ -183,6 +186,31 @@ def to_error(exc: Exception) -> ApiErrorBody:
     )
 
 
+def with_cached_fallback(
+    source: str,
+    modernizer: Modernizer,
+    settings: Settings,
+    loop: Callable[[Modernizer, int], LoopResult],
+    java: bool,
+    failed: CachedResult | None = None,
+) -> tuple[LoopResult, CachedResult | None]:
+    """Runs the loop; when the AI fails, runs it once more with the port it made of this program before.
+
+    `failed` is set when Gemini already failed in this run, so the Java port does not wait for it to fail again.
+    """
+    try:
+        if failed and (answer := load(source, settings)) and answer.java_code:
+            raise AIError(failed.code, failed.message)  # type: ignore[arg-type]
+        return loop(modernizer, settings.max_attempts), None
+    except AIError as exc:
+        answer = load(source, settings)
+        if answer is None or (java and answer.java_code is None):
+            raise
+        log.warning('Gemini failed (%s), using the port cached on %s', exc.code, answer.saved_at)
+        cached = CachedResult(model=answer.model, saved_at=answer.saved_at, code=exc.code, message=exc.message)
+        return loop(CachedModernizer(answer, exc), 1), cached
+
+
 def make_plan(source: str, records: list[str], expected: list[str], settings: Settings) -> TestPlan | None:
     """Coverage is extra evidence: when it cannot be measured, the run goes on without it."""
     try:
@@ -255,18 +283,23 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
 
             store.update(job_id, change)
 
-        result = repair_loop(
-            source,
-            records,
-            files.input_path,
-            expected,
-            modernizer,
-            settings,
-            settings.max_attempts,
-            show_progress,
-            tests=tests,
-            probes=plan.traps if plan else None,
-        )
+        def loop(ai: Modernizer, attempts: int) -> LoopResult:
+            return repair_loop(
+                source,
+                records,
+                files.input_path,
+                expected,
+                ai,
+                settings,
+                attempts,
+                show_progress,
+                tests=tests,
+                probes=plan.traps if plan else None,
+            )
+
+        result, cached = with_cached_fallback(source, modernizer, settings, loop, java=False)
+        if cached is None and result.attempts[-1].status == 'passed':
+            save_python(source, modernizer, result.analysis, result.final_code, settings)
 
         files.save_outputs(build_outputs(records, expected, result.final_run.lines, result.final_run.error))
         save_logic(files, plan, source, result, list(zip(records, expected, strict=True)))
@@ -279,6 +312,11 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             job.parity = result.comparison.parity
             job.generated_parity = result.generated.parity if result.generated else None
             job.attempts = result.attempts
+            job.cached = cached
+            if cached:
+                job.model = cached.model
+            elif result.first:  # a cached port is an already repaired one, so it says nothing about the first try
+                job.money_impact = money_impact(result.first[0], records)
             if settings.java_target:
                 job.java = JavaPort(status='running')
 
@@ -293,7 +331,7 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
         store.update(job_id, fail)
         return
     if settings.java_target:
-        port_to_java(job_id, source, records, expected, result, plan, tests, store, modernizer, settings)
+        port_to_java(job_id, source, records, expected, result, plan, tests, store, modernizer, settings, cached)
 
 
 def port_to_java(
@@ -307,6 +345,7 @@ def port_to_java(
     store: JobStore,
     modernizer: Modernizer,
     settings: Settings,
+    failed: CachedResult | None = None,
 ) -> None:
     """The second target. It runs after the Python result is saved, so a problem here never loses that result."""
     files = run_files(job_id, settings)
@@ -323,20 +362,26 @@ def port_to_java(
     try:
         if not (settings.java and settings.javac):
             raise ApiError('COMPILE_ERROR', 'Java was not made: this server has no JDK 21. Install it and restart.')
-        result = repair_loop(
-            source,
-            records,
-            files.input_path,
-            expected,
-            modernizer,
-            settings,
-            settings.max_attempts,
-            show_progress,
-            target='java',
-            analysis=python.analysis,
-            tests=tests,
-            probes=plan.traps if plan else None,
-        )
+
+        def loop(ai: Modernizer, attempts: int) -> LoopResult:
+            return repair_loop(
+                source,
+                records,
+                files.input_path,
+                expected,
+                ai,
+                settings,
+                attempts,
+                show_progress,
+                target='java',
+                analysis=python.analysis,
+                tests=tests,
+                probes=plan.traps if plan else None,
+            )
+
+        result, cached = with_cached_fallback(source, modernizer, settings, loop, java=True, failed=failed)
+        if cached is None and result.attempts[-1].status == 'passed':
+            save_java(source, modernizer, result.final_code, settings)
         files.save_outputs(
             build_outputs(records, expected, python.final_run.lines, python.final_run.error, result.final_run)
         )
@@ -347,6 +392,7 @@ def port_to_java(
             parity=result.comparison.parity,
             generated_parity=result.generated.parity if result.generated else None,
             attempts=result.attempts,
+            cached=cached,
         )
     except Exception as exc:  # noqa: BLE001 - shown on the Java panel; the Python result stands
         save(status='error', error=to_error(exc))

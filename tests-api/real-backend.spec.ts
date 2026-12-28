@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 
 const sample = 'backend/samples/tds'
@@ -12,6 +13,12 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(page.getByTestId('status-badge')).toHaveText('Done', { timeout: 45_000 })
   await expect(page.getByText('Verified on 200 test inputs: every output matched.')).toBeVisible()
   await expect(page.getByText('2 attempts, the last one passed.')).toBeVisible()
+
+  await expect(page.getByRole('region', { name: 'Money impact' })).toContainText(/₹[\d,]+\.\d\d/)
+  const report = page.getByRole('region', { name: 'Verification report' })
+  const [html] = await Promise.all([page.waitForEvent('download'), report.getByRole('button', { name: 'Printable report' }).click()])
+  expect(html.suggestedFilename()).toMatch(/^parityloop-j_\w+\.html$/)
+  expect(await readFile(await html.path(), 'utf8')).toContain('Verified on 200 test inputs; not a proof of equivalence.')
 
   const results = page.getByRole('navigation', { name: 'Run results' })
   await results.getByRole('link', { name: 'Attempts' }).click()

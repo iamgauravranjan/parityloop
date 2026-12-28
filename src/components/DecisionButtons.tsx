@@ -47,6 +47,7 @@ export default function DecisionButtons({
   const [confirmingReject, setConfirmingReject] = useState(false)
   const [lastAction, setLastAction] = useState<(() => void) | null>(null)
   const busy = reviewJob.isPending
+  const decidedAt = (reviewJob.data?.review ?? review)?.decided_at
   const state = reviewJob.data?.review?.state ?? review?.state ?? 'pending'
 
   function run(action: () => void) {
@@ -89,6 +90,7 @@ export default function DecisionButtons({
             >
               {stateText[state]}
             </span>
+            {decidedAt ? <span className="text-xs text-slate-500">{new Date(decidedAt).toLocaleString()}</span> : null}
           </div>
           <p className="mt-1 text-sm text-slate-500">
             {editedCode !== null

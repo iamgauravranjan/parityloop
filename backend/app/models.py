@@ -148,6 +148,47 @@ class Attempt(BaseModel):
     java_code: str | None = None
 
 
+class CachedResult(BaseModel):
+    """Set when Gemini failed and a port it made earlier was used, and run again, instead."""
+
+    model: str
+    saved_at: str
+    code: str  # the error Gemini failed with
+    message: str
+
+
+class WorstRecord(BaseModel):
+    record: int
+    field: str
+    cobol: str
+    python: str
+    difference: str
+
+
+class FieldImpact(BaseModel):
+    field: str
+    records: int
+    total: str
+
+
+class MoneyImpact(BaseModel):
+    """What the first, unrepaired Python would have got wrong on the uploaded records."""
+
+    records: int
+    wrong_records: int
+    total: str  # each wrong record counted once, with its largest difference
+    largest: WorstRecord | None
+    fields: list[FieldImpact]
+    unreadable_records: int  # wrong records with no money amount to compare, such as after a crash
+
+
+class SourceFiles(BaseModel):
+    cobol_name: str
+    cobol_sha256: str
+    input_name: str
+    input_sha256: str
+
+
 class JavaPort(BaseModel):
     """The same program ported to Java and checked against the same COBOL outputs."""
 
@@ -156,12 +197,14 @@ class JavaPort(BaseModel):
     parity: Parity | None = None
     generated_parity: Parity | None = None
     attempts: list[Attempt] | None = None
+    cached: CachedResult | None = None
     error: ApiErrorBody | None = None  # set when status is error
 
 
 class Review(BaseModel):
     state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
     edited_code: str | None = None
+    decided_at: str | None = None
 
 
 class ReviewRequest(BaseModel):
@@ -182,6 +225,9 @@ class Job(BaseModel):
     generated_parity: Parity | None = None  # on the generated branch and boundary tests
     attempts: list[Attempt] | None = None
     java: JavaPort | None = None
+    money_impact: MoneyImpact | None = None
+    cached: CachedResult | None = None
+    source_files: SourceFiles | None = None
     review: Review | None = None
     error: ApiErrorBody | None = None
 

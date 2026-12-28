@@ -20,7 +20,8 @@ function baseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
 }
 
-async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+// Any answer with an error status becomes an ApiRequestError.
+async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response
   try {
     res = await fetch(baseUrl() + path, init)
@@ -28,9 +29,8 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
     throw new ApiRequestError('NETWORK_ERROR', 'Cannot reach the server.', true, 0)
   }
 
-  const body: unknown = await res.json().catch(() => null)
-
   if (!res.ok) {
+    const body: unknown = await res.json().catch(() => null)
     const err = apiErrorSchema.safeParse(body)
     if (err.success) {
       throw new ApiRequestError(
@@ -47,7 +47,12 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
       res.status,
     )
   }
+  return res
+}
 
+async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+  const res = await send(path, init)
+  const body: unknown = await res.json().catch(() => null)
   const parsed = schema.safeParse(body)
   if (!parsed.success) {
     throw new ApiRequestError(
@@ -77,6 +82,11 @@ export function getOutputs(jobId: string): Promise<RunOutputs> {
 
 export function getLogic(jobId: string): Promise<LogicReport> {
   return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/logic`, logicReportSchema)
+}
+
+export async function getReport(jobId: string, format: 'html' | 'json'): Promise<Blob> {
+  const res = await send(`/api/v1/jobs/${encodeURIComponent(jobId)}/report.${format}`)
+  return res.blob()
 }
 
 export function reviewJob(

@@ -47,5 +47,13 @@
       }
     ]
   },
+  "money_impact": {
+    "records": 500,
+    "wrong_records": 42,
+    "total": "125430.75",
+    "largest": { "record": 207, "field": "interest", "cobol": "99999.99", "python": "0.00", "difference": "99999.99" },
+    "fields": [{ "field": "interest", "records": 42, "total": "125430.75" }],
+    "unreadable_records": 0
+  },
   "review": { "state": "pending", "edited_code": null }
 }

@@ -168,6 +168,88 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/report.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verification report of a finished run, as JSON */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            [key: string]: unknown;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/report.html": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The same report as one printable page */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/html": string;
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -447,6 +529,42 @@ export interface components {
             /** @description Set instead of python_code on Java attempts */
             java_code?: string;
         };
+        /** @description Set when Gemini failed and a port it made earlier was run again on these inputs instead */
+        CachedResult: {
+            model: string;
+            /** Format: date-time */
+            saved_at: string;
+            /** @description The error Gemini failed with */
+            code: string;
+            message: string;
+        };
+        /** @description What the first, unrepaired Python would have got wrong on the uploaded records */
+        MoneyImpact: {
+            records: number;
+            wrong_records: number;
+            /** @description Each wrong record counted once */
+            total: string;
+            largest?: {
+                record: number;
+                field: string;
+                cobol: string;
+                python: string;
+                difference: string;
+            };
+            fields: {
+                field: string;
+                records: number;
+                total: string;
+            }[];
+            /** @description Wrong records with no money amount to compare */
+            unreadable_records: number;
+        };
+        SourceFiles: {
+            cobol_name: string;
+            cobol_sha256: string;
+            input_name: string;
+            input_sha256: string;
+        };
         /** @description The same program ported to Java and checked against the same COBOL outputs. Runs after the Python port. */
         JavaPort: {
             /**
@@ -458,12 +576,15 @@ export interface components {
             parity?: components["schemas"]["Parity"];
             generated_parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
+            cached?: components["schemas"]["CachedResult"];
             error?: components["schemas"]["ApiError"];
         };
         Review: {
             /** @enum {string} */
             state: "pending" | "accepted" | "edited" | "rejected";
             edited_code?: string | null;
+            /** Format: date-time */
+            decided_at?: string;
         };
         ReviewRequest: {
             /** @enum {string} */
@@ -485,6 +606,9 @@ export interface components {
             generated_parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
             java?: components["schemas"]["JavaPort"];
+            money_impact?: components["schemas"]["MoneyImpact"];
+            cached?: components["schemas"]["CachedResult"];
+            source_files?: components["schemas"]["SourceFiles"];
             review?: components["schemas"]["Review"];
             error?: components["schemas"]["ApiError"];
         };
