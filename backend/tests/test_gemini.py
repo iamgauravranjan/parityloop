@@ -9,9 +9,10 @@ import pytest
 from google.genai import errors
 
 from app.ai.gemini import ATTEMPTS, GeminiModernizer, clean_code, cost_of
-from app.ai.interface import AIError, Analysis
+from app.ai.interface import AIError, Analysis, Translation, Usage
 from app.config import settings
 from app.pipeline import cobol_outputs, repair_loop
+from app.runners import port
 from app.validation import check_records
 
 SAMPLE = settings.samples_dir / 'tds'
@@ -45,6 +46,69 @@ class ScriptedClient:
 def modernizer(*replies, model='gemini-3.8-flash'):
     client = ScriptedClient(*replies)
     return GeminiModernizer(client=client, model=model, sleep=lambda _s: None), client
+
+
+@pytest.mark.skipif(
+    not settings.cobc or not (settings.java and settings.javac), reason='GnuCOBOL and Java are required'
+)
+def test_java_scripted_gemini_translate_fail_repair_pass(monkeypatch):
+    folder = settings.samples_dir / 'emi'
+    source = (folder / 'program.cbl').read_text(encoding='utf-8')
+    input_path = folder / 'input.txt'
+    records = input_path.read_text(encoding='utf-8').splitlines()
+    expected = cobol_outputs(source, input_path, settings)
+    wrong = (folder / 'reference.java').read_text(encoding='utf-8').replace('2, true, 7, false', '2, false, 7, false')
+    good = (folder / 'reference.java').read_text(encoding='utf-8')
+    m, client = modernizer(
+        reply({'rules': [], 'traps': [], 'input_layout': []}), reply({'java_code': wrong}), reply({'java_code': good})
+    )
+
+    def forbidden_python(*args, **kwargs):
+        raise AssertionError('Java repair loop called run_python')
+
+    monkeypatch.setattr(port, 'run_python', forbidden_python)
+    result = repair_loop(source, records, input_path, expected, m, settings, 3, target='java')
+    assert result.comparison.passed
+    assert len(result.attempts) >= 2
+    assert any('java' in str(call.contents).lower() or 'Ported' in str(call.contents) for call in client.calls)
+
+
+@pytest.mark.skipif(not (settings.java and settings.javac), reason='Java is required')
+def test_java_compile_error_is_given_to_repair(monkeypatch):
+
+    folder = settings.samples_dir / 'emi'
+    source = (folder / 'program.cbl').read_text(encoding='utf-8')
+    good = (folder / 'reference.java').read_text(encoding='utf-8')
+
+    class CompileRepairModernizer:
+        model_name = 'fake'
+
+        def __init__(self):
+            self.compile_error = None
+
+        def analyze(self, cobol_source):
+            return Analysis([], [], usage=Usage())
+
+        def translate_java(self, cobol_source, analysis):
+            return Translation('', Usage(), 'public class Ported { nope }')
+
+        def repair_java(self, cobol_source, analysis, previous_code, mismatches, compile_error=None):
+            self.compile_error = compile_error
+            return Translation('', Usage(), good)
+
+        def translate(self, cobol_source, analysis):
+            raise AssertionError('Python translate called')
+
+        def repair(self, cobol_source, analysis, previous_code, mismatches):
+            raise AssertionError('Python repair called')
+
+    m = CompileRepairModernizer()
+    input_path = folder / 'input.txt'
+    records = input_path.read_text(encoding='utf-8').splitlines()
+    expected = cobol_outputs(source, input_path, settings)
+    result = repair_loop(source, records, input_path, expected, m, settings, 3, target='java')
+    assert result.comparison.passed
+    assert m.compile_error and 'Java compile error' in m.compile_error
 
 
 ANALYSIS = {

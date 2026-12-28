@@ -46,6 +46,9 @@ class JobStore:
             if job.status in ('queued', 'running'):
                 job.status = 'failed'
                 job.error = INTERRUPTED
+            if job.java and job.java.status == 'running':
+                job.java.status = 'error'
+                job.java.error = INTERRUPTED
             self._jobs[job.job_id] = job
         self._save()
 
@@ -90,4 +93,8 @@ class JobStore:
 
     def active_count(self) -> int:
         with self._lock:
-            return sum(1 for j in self._jobs.values() if j.status in ('queued', 'running'))
+            return sum(
+                1
+                for j in self._jobs.values()
+                if j.status in ('queued', 'running') or (j.java and j.java.status == 'running')
+            )

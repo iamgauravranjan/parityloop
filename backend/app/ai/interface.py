@@ -77,6 +77,7 @@ class Analysis:
 class Translation:
     python_code: str  # a module defining run(records) as described above
     usage: Usage = field(default_factory=Usage)
+    java_code: str | None = None
 
 
 @dataclass
@@ -111,6 +112,17 @@ class Modernizer(Protocol):
         analysis: Analysis,
         previous_code: str,
         mismatches: list[Mismatch],
+    ) -> Translation: ...
+
+    def translate_java(self, cobol_source: str, analysis: Analysis) -> Translation: ...
+
+    def repair_java(
+        self,
+        cobol_source: str,
+        analysis: Analysis,
+        previous_code: str,
+        mismatches: list[Mismatch],
+        compile_error: str | None = None,
     ) -> Translation: ...
 
     def one_shot(self, cobol_source: str) -> Translation:

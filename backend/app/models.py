@@ -52,14 +52,19 @@ class RecordOutput(BaseModel):
     input: str
     cobol: str | None  # None when the program printed no line for this record
     python: str | None
-    match: bool
+    match: bool  # COBOL and Python agree
     diff_fields: list[str]
+    java: str | None = None
+    java_match: bool | None = None  # None until the Java port has run
+    java_diff_fields: list[str] | None = None
 
 
 class RunOutputs(BaseModel):
     records: int
     matched: int
     python_error: str | None  # set when the final Python crashed or timed out
+    java_matched: int | None = None  # None until the Java port has run
+    java_error: str | None = None
     rows: list[RecordOutput]
 
 
@@ -70,6 +75,17 @@ class Attempt(BaseModel):
     seconds: float
     cost_usd: str
     python_code: str | None = None
+    java_code: str | None = None
+
+
+class JavaPort(BaseModel):
+    """The same program ported to Java and checked against the same COBOL outputs."""
+
+    status: Literal['running', 'passed', 'failed', 'error']
+    java_code: str | None = None
+    parity: Parity | None = None
+    attempts: list[Attempt] | None = None
+    error: ApiErrorBody | None = None  # set when status is error
 
 
 class Review(BaseModel):
@@ -93,6 +109,7 @@ class Job(BaseModel):
     traps: list[Trap] | None = None
     parity: Parity | None = None
     attempts: list[Attempt] | None = None
+    java: JavaPort | None = None
     review: Review | None = None
     error: ApiErrorBody | None = None
 

@@ -24,12 +24,33 @@ def _find_cobc() -> str | None:
     return str(msys) if msys.exists() else None
 
 
+def _find_java(name: str) -> str | None:
+    """java or javac: from JAVA / JAVAC, JAVA_HOME, PATH, or the usual Windows JDK folders."""
+    explicit = os.environ.get(name.upper())
+    if explicit:
+        return explicit
+    home = os.environ.get('JAVA_HOME')
+    found = shutil.which(name, path=str(Path(home) / 'bin')) if home else None
+    if found or (found := shutil.which(name)):
+        return found
+    # A JDK installed while this terminal was open is not on its PATH yet.
+    installed = [
+        exe
+        for folder in ('Microsoft', 'Eclipse Adoptium', 'Java')
+        for exe in Path('C:/Program Files', folder).glob(f'jdk-2*/bin/{name}.exe')
+    ]
+    return str(max(installed)) if installed else None
+
+
 @dataclass(frozen=True)
 class Settings:
     work_dir: Path
     samples_dir: Path
     runtime_dir: Path
     cobc: str | None
+    java: str | None
+    javac: str | None
+    java_target: bool  # also port to Java; costs at least one more Gemini call per run
     max_attempts: int
     compile_timeout: float
     run_timeout: float
@@ -58,6 +79,9 @@ def load_settings() -> Settings:
         samples_dir=BACKEND_DIR / 'samples',
         runtime_dir=BACKEND_DIR / 'app' / 'runtime',
         cobc=_find_cobc(),
+        java=_find_java('java'),
+        javac=_find_java('javac'),
+        java_target=os.environ.get('PARITYLOOP_JAVA', 'on').lower() != 'off',
         max_attempts=int(os.environ.get('MAX_ATTEMPTS', '3')),
         compile_timeout=float(os.environ.get('COMPILE_TIMEOUT', '60')),
         run_timeout=float(os.environ.get('RUN_TIMEOUT', '20')),

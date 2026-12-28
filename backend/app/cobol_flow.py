@@ -71,7 +71,9 @@ class Flow:
     def fields_for(self, lines: list[int]) -> list[str]:
         """Output fields that the code on these lines can change."""
         wanted = set(lines)
-        chosen = {i for i, d in enumerate(self.decisions) if d.line in wanted or any(b.line in wanted for b in d.branches)}
+        chosen = {
+            i for i, d in enumerate(self.decisions) if d.line in wanted or any(b.line in wanted for b in d.branches)
+        }
         reached: set[str] = {self.declared[n] for n in wanted if n in self.declared}
         for s in self.statements:
             on_line = any(s.line <= n <= s.last_line for n in wanted)

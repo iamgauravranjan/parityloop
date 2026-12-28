@@ -10,9 +10,10 @@ COPY . .
 RUN npm run build
 
 FROM python:3.11-slim-trixie
-# GnuCOBOL 3.2 (the version the tests were checked with) plus the C compiler cobc calls.
+# GnuCOBOL 3.2 (the version the tests were checked with) plus the C compiler cobc calls,
+# and JDK 21 to compile and run the Java ports.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends gnucobol3 gcc libc6-dev \
+    && apt-get install -y --no-install-recommends gnucobol3 gcc libc6-dev openjdk-21-jdk-headless \
     && rm -rf /var/lib/apt/lists/*
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

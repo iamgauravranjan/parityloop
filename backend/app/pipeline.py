@@ -1,4 +1,4 @@
-"""One job: compile and run the COBOL, port it with the Modernizer, compare, repair."""
+"""One job: compile and run the COBOL, port it to Python and Java, compare each, repair each."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from pathlib import Path
 from .ai.interface import AIError, Analysis, Modernizer
 from .config import Settings
 from .errors import ApiError
-from .models import ApiErrorBody, Attempt, ErrorDetail, Job, Rule, Trap
+from .models import ApiErrorBody, Attempt, ErrorDetail, JavaPort, Job, Rule, Trap
 from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import CobolProgram
-from .runners.python import PythonRun, run_python
+from .runners.port import PortRun, Target, run_port
 from .runs import run_files
 from .shrink import as_failures, shrink_failures
 from .store import JobStore
@@ -32,7 +32,7 @@ class LoopResult:
     seconds: float
     tokens: int
     cost_usd: Decimal
-    final_run: PythonRun  # what the last attempt printed
+    final_run: PortRun  # what the last attempt printed
 
 
 def money(value: Decimal) -> str:
@@ -52,34 +52,62 @@ def repair_loop(
     settings: Settings,
     max_attempts: int,
     on_attempt=None,
+    target: Target = 'python',
+    analysis: Analysis | None = None,
 ) -> LoopResult:
-    """Runs translate, then repair until the outputs match or attempts run out."""
+    """Runs translate, then repair until the outputs match or attempts run out.
+
+    Pass `analysis` to reuse one that is already paid for; its cost is then not counted again.
+    """
     started = time.monotonic()
-    analysis = modernizer.analyze(source)
-    tokens = analysis.usage.tokens
-    cost = analysis.usage.cost_usd
+    if analysis is None:
+        analysis = modernizer.analyze(source)
+        analysis_tokens, analysis_cost = analysis.usage.tokens, analysis.usage.cost_usd
+    else:
+        analysis_tokens, analysis_cost = 0, Decimal(0)
+    tokens, cost = analysis_tokens, analysis_cost
     attempts: list[Attempt] = []
-    translation = modernizer.translate(source, analysis)
+    if target == 'java':
+        translation = modernizer.translate_java(source, analysis)
+    else:
+        translation = modernizer.translate(source, analysis)
+    code = translation.java_code or '' if target == 'java' else translation.python_code
+    compile_error: str | None = None
     comparison: Comparison | None = None
     for n in range(1, max_attempts + 1):
         if n > 1:
             assert comparison is not None
-            translation = modernizer.repair(source, analysis, translation.python_code, comparison.mismatches[:20])
+            failing = comparison.mismatches[:20]
+            if target == 'java':
+                failing = [] if compile_error else failing
+                translation = modernizer.repair_java(source, analysis, code, failing, compile_error)
+                code = translation.java_code or ''
+            else:
+                translation = modernizer.repair(source, analysis, code, failing)
+                code = translation.python_code
         run_started = time.monotonic()
-        run = run_python(translation.python_code, input_path, settings)
+        compile_error = None
+        try:
+            run = run_port(code, input_path, settings, target)
+        except ApiError as exc:
+            if exc.code != 'COMPILE_ERROR':
+                raise
+            compile_error = exc.message  # counts as a failed attempt; repair sees the compiler's message
+            run = PortRun([], compile_error)
         run_seconds = time.monotonic() - run_started
         comparison = compare(records, expected, run.lines, run.error)
         if not comparison.passed and run.error is None:
-            add_shrunk(comparison, source, translation.python_code, analysis, settings)
+            add_shrunk(comparison, source, code, analysis, settings, target)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
         attempt = Attempt(
             n=n,
             status='passed' if comparison.passed else 'failed',
-            tokens=translation.usage.tokens + (analysis.usage.tokens if n == 1 else 0),
+            tokens=translation.usage.tokens + (analysis_tokens if n == 1 else 0),
             seconds=round(translation.usage.seconds + run_seconds, 2),
-            cost_usd=money(translation.usage.cost_usd + (analysis.usage.cost_usd if n == 1 else Decimal(0))),
-            python_code=translation.python_code,
+            cost_usd=money(translation.usage.cost_usd + (analysis_cost if n == 1 else Decimal(0))),
+            python_code=code if target == 'python' else None,
+            java_code=code if target == 'java' else None,
         )
         attempts.append(attempt)
         if on_attempt:
@@ -87,15 +115,20 @@ def repair_loop(
         if comparison.passed:
             break
     assert comparison is not None
-    return LoopResult(
-        analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost, run
-    )
+    return LoopResult(analysis, attempts, code, comparison, time.monotonic() - started, tokens, cost, run)
 
 
-def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings) -> None:
+def add_shrunk(
+    comparison: Comparison,
+    source: str,
+    code: str,
+    analysis: Analysis,
+    settings: Settings,
+    target: Target = 'python',
+) -> None:
     """Puts shrunk failing records first, in the report and in what repair sees."""
     try:
-        shrunk = shrink_failures(source, code, analysis.input_layout, comparison.mismatches, settings)
+        shrunk = shrink_failures(source, code, analysis.input_layout, comparison.mismatches, settings, target=target)
     except ApiError:
         return
     if not shrunk:
@@ -155,6 +188,8 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             job.traps = [Trap(**vars(t)) for t in result.analysis.traps]
             job.parity = result.comparison.parity
             job.attempts = result.attempts
+            if settings.java_target:
+                job.java = JavaPort(status='running')
 
         store.update(job_id, finish)
     except Exception as exc:  # noqa: BLE001 - every failure becomes a failed job
@@ -165,3 +200,56 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             job.error = error
 
         store.update(job_id, fail)
+        return
+    if settings.java_target:
+        port_to_java(job_id, source, records, expected, result, store, modernizer, settings)
+
+
+def port_to_java(
+    job_id: str,
+    source: str,
+    records: list[str],
+    expected: list[str],
+    python: LoopResult,
+    store: JobStore,
+    modernizer: Modernizer,
+    settings: Settings,
+) -> None:
+    """The second target. It runs after the Python result is saved, so a problem here never loses that result."""
+    files = run_files(job_id, settings)
+
+    def save(**changes) -> None:
+        def change(job: Job) -> None:
+            job.java = (job.java or JavaPort(status='running')).model_copy(update=changes)
+
+        store.update(job_id, change)
+
+    def show_progress(attempts: list[Attempt], comparison: Comparison) -> None:
+        save(attempts=list(attempts), java_code=attempts[-1].java_code)
+
+    try:
+        if not (settings.java and settings.javac):
+            raise ApiError('COMPILE_ERROR', 'Java was not made: this server has no JDK 21. Install it and restart.')
+        result = repair_loop(
+            source,
+            records,
+            files.input_path,
+            expected,
+            modernizer,
+            settings,
+            settings.max_attempts,
+            show_progress,
+            target='java',
+            analysis=python.analysis,
+        )
+        files.save_outputs(
+            build_outputs(records, expected, python.final_run.lines, python.final_run.error, result.final_run)
+        )
+        save(
+            status='passed' if result.comparison.passed else 'failed',
+            java_code=result.final_code,
+            parity=result.comparison.parity,
+            attempts=result.attempts,
+        )
+    except Exception as exc:  # noqa: BLE001 - shown on the Java panel; the Python result stands
+        save(status='error', error=to_error(exc))

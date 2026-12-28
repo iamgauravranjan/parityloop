@@ -75,7 +75,7 @@ def cost_of(model: str, input_tokens: int, output_tokens: int, today: date | Non
     ) / million
 
 
-FENCE = re.compile(r'^\s*```(?:python|py)?\s*\n(.*?)\n\s*```\s*$', re.DOTALL)
+FENCE = re.compile(r'^\s*```(?:python|py|java)?\s*\n(.*?)\n\s*```\s*$', re.DOTALL)
 
 
 def clean_code(code: str) -> str:
@@ -185,6 +185,30 @@ class GeminiModernizer:
     ) -> Translation:
         prompt = prompts.repair_prompt(cobol_source, analysis, previous_code, mismatches)
         return self._code(prompts.system_porter(), prompt)
+
+    def translate_java(self, cobol_source: str, analysis: Analysis) -> Translation:
+        data, usage = self._call(
+            prompts.JAVA_SYSTEM_PORTER, prompts.translate_java_prompt(cobol_source, analysis), prompts.JAVA_CODE_SCHEMA
+        )
+        code = data.get('java_code')
+        if not isinstance(code, str) or not code.strip():
+            raise AIError('GEMINI_UNAVAILABLE', 'Gemini returned no Java code.')
+        return Translation('', usage, clean_code(code))
+
+    def repair_java(
+        self,
+        cobol_source: str,
+        analysis: Analysis,
+        previous_code: str,
+        mismatches: list[Mismatch],
+        compile_error: str | None = None,
+    ) -> Translation:
+        prompt = prompts.repair_java_prompt(cobol_source, analysis, previous_code, mismatches, compile_error)
+        data, usage = self._call(prompts.JAVA_SYSTEM_PORTER, prompt, prompts.JAVA_CODE_SCHEMA)
+        code = data.get('java_code')
+        if not isinstance(code, str) or not code.strip():
+            raise AIError('GEMINI_UNAVAILABLE', 'Gemini returned no Java code.')
+        return Translation('', usage, clean_code(code))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self._code(prompts.SYSTEM_BASELINE, prompts.one_shot_prompt(cobol_source))

@@ -18,7 +18,7 @@ from .errors import ApiError
 from .models import Failure
 from .parity import compare
 from .runners.cobol import CobolProgram
-from .runners.python import run_python
+from .runners.port import Target, run_port
 
 
 @dataclass
@@ -56,12 +56,13 @@ def _replace(record: str, field: InputField, value: str) -> str:
 
 
 class _Checker:
-    """Runs COBOL and Python on a batch of records; returns each record's mismatches."""
+    """Runs COBOL and the port on a batch of records; returns each record's mismatches."""
 
-    def __init__(self, source: str, code: str, settings: Settings) -> None:
+    def __init__(self, source: str, code: str, settings: Settings, target: Target = 'python') -> None:
         self.program = CobolProgram(source, settings)
         self.code = code
         self.settings = settings
+        self.target: Target = target
 
     def mismatches(self, batch: list[str]) -> list[list[Mismatch]] | None:
         with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
@@ -73,7 +74,10 @@ class _Checker:
                 return None  # the COBOL rejected a candidate; stop shrinking this record
             if len(expected) != len(batch):
                 return None
-            run = run_python(self.code, path, self.settings)
+            try:
+                run = run_port(self.code, path, self.settings, self.target)
+            except ApiError:
+                return None
         if run.error is not None:
             return None  # the port crashed on a candidate; a crash is not the mismatch we are shrinking
         result = compare(batch, expected, run.lines, run.error)
@@ -91,6 +95,7 @@ def shrink_failures(
     settings: Settings,
     limit: int = 3,
     budget_seconds: float = 15.0,
+    target: Target = 'python',
 ) -> list[Shrunk]:
     if not mismatches:
         return []
@@ -99,7 +104,7 @@ def shrink_failures(
     if not fields:
         return []
     started = time.monotonic()
-    checker = _Checker(source, code, settings)
+    checker = _Checker(source, code, settings, target)
     originals: dict[int, str] = {}
     for m in mismatches:
         if m.record not in originals and len(originals) < limit:

@@ -272,7 +272,9 @@ class _Search:
                     del spans[t]  # the search stopped narrowing; do not report a boundary we did not reach
                 else:
                     spans[t] = (f, base, pair[0][0], pair[1][0])
-        return {t: (f.put(base, f.text(a)), f.put(base, f.text(b))) for t, (f, base, a, b) in spans.items() if b - a <= 1}
+        return {
+            t: (f.put(base, f.text(a)), f.put(base, f.text(b))) for t, (f, base, a, b) in spans.items() if b - a <= 1
+        }
 
     def side(self, record: str, target: tuple[int, int]) -> bool | None:
         trace = self.seen.get(record)
@@ -298,7 +300,9 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
         for i, d in enumerate(flow.decisions)
         if d.measurable
         for b in range(len(d.branches))
-        if d.boundary(b) and not (d.kind == 'IF' and b == 1) and d.branches[b].label != 'no WHEN matches'
+        if d.boundary(b)
+        and not (d.kind == 'IF' and b == 1)
+        and d.branches[b].label != 'no WHEN matches'
         and 'OTHER' not in d.branches[b].label.split()
     ]
     if not flow.decisions:

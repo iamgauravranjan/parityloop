@@ -1,7 +1,7 @@
 """Offline stand-in for Gemini, used when no API key is set and in tests.
 
 It reads the COBOL with simple patterns (rules, traps, input layout). It can only "port"
-the bundled samples, by returning their hand-written `reference.py`. Its first attempt
+the bundled samples, by returning their hand-written `reference.py` and `reference.java`. Its first attempt
 drops ROUNDED (truncates instead), so the repair loop has something to fix; repair
 returns the reference. Any other program is refused with a clear message.
 It is a demo and test fallback, not a translator.
@@ -37,17 +37,18 @@ def _pic_length(pic: str) -> int:
 
 
 @cache
-def _references(samples_dir: Path) -> dict[str, str]:
+def _references(samples_dir: Path, name: str = 'reference.py') -> dict[str, str]:
     found: dict[str, str] = {}
     for folder in sorted(samples_dir.iterdir()) if samples_dir.exists() else []:
-        program, reference = folder / 'program.cbl', folder / 'reference.py'
+        program, reference = folder / 'program.cbl', folder / name
         if program.exists() and reference.exists():
             found[_code(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
     return found
 
 
 def _first_try(code: str) -> str:
-    return code.replace('rounded=True', 'rounded=False')
+    # Java passes `rounded` as the third argument of CobolDecimal.compute(value, places, rounded, ...).
+    return code.replace('rounded=True', 'rounded=False').replace(', true, ', ', false, ')
 
 
 def _code(source: str) -> str:
@@ -55,8 +56,8 @@ def _code(source: str) -> str:
     return '\n'.join(' '.join(line.split()) for _, line in code_lines(source))
 
 
-def _reference(source: str) -> str:
-    reference = _references(settings.samples_dir).get(_code(source))
+def _reference(source: str, name: str = 'reference.py') -> str:
+    reference = _references(settings.samples_dir, name).get(_code(source))
     if reference is None:
         raise AIError(
             'GEMINI_UNAVAILABLE',
@@ -117,6 +118,19 @@ class FakeModernizer:
         self, cobol_source: str, analysis: Analysis, previous_code: str, mismatches: list[Mismatch]
     ) -> Translation:
         return Translation(_reference(cobol_source), _usage(2400))
+
+    def translate_java(self, cobol_source: str, analysis: Analysis) -> Translation:
+        return Translation('', _usage(1800), _first_try(_reference(cobol_source, 'reference.java')))
+
+    def repair_java(
+        self,
+        cobol_source: str,
+        analysis: Analysis,
+        previous_code: str,
+        mismatches: list[Mismatch],
+        compile_error: str | None = None,
+    ) -> Translation:
+        return Translation('', _usage(2400), _reference(cobol_source, 'reference.java'))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self.translate(cobol_source, Analysis(rules=[], traps=[]))
