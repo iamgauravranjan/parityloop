@@ -182,12 +182,14 @@ export const reviewSchema = z.object({
   state: z.enum(['pending', 'accepted', 'edited', 'rejected']),
   edited_code: z.string().nullable().optional(),
   decided_at: z.string().optional(),
+  decided_by: z.string().optional(),
 })
 
 export const jobSchema = z.object({
   job_id: z.string(),
   status: jobStatusSchema,
   created_at: z.string().optional(),
+  created_by: z.string().optional(),
   model: z.string().optional(),
   cobol_source: z.string().optional(),
   python_code: z.string().optional(),
@@ -203,6 +205,26 @@ export const jobSchema = z.object({
   review: reviewSchema.optional(),
   error: apiErrorSchema.optional(),
 })
+
+export const jobSummarySchema = z.object({
+  job_id: z.string(),
+  status: jobStatusSchema,
+  program: z.string(),
+  created_at: z.string().optional(),
+  created_by: z.string().optional(),
+  model: z.string().optional(),
+  records: z.number().int().optional(),
+  matched: z.number().int().optional(),
+  generated_passed: z.boolean().optional(),
+  attempts: z.number().int(),
+  cost_usd: z.string(),
+  review_state: z.enum(['pending', 'accepted', 'edited', 'rejected']),
+  decided_by: z.string().optional(),
+  decided_at: z.string().optional(),
+  error: z.string().optional(),
+})
+
+export const jobListSchema = z.object({ jobs: z.array(jobSummarySchema) })
 
 export const jobCreatedSchema = z.object({
   job_id: z.string(),
@@ -248,6 +270,8 @@ export type MoneyImpact = z.infer<typeof moneyImpactSchema>
 export type JavaPort = z.infer<typeof javaPortSchema>
 export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>
+export type JobSummary = z.infer<typeof jobSummarySchema>
+export type JobList = z.infer<typeof jobListSchema>
 export type JobCreated = z.infer<typeof jobCreatedSchema>
 export type Health = z.infer<typeof healthSchema>
 export type EvalRow = z.infer<typeof evalRowSchema>

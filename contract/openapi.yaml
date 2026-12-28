@@ -1,11 +1,24 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.6.0
+  version: 1.7.0
 servers:
   - url: http://localhost:8000
 paths:
   /api/v1/jobs:
+    get:
+      summary: List runs, newest first, without code or records
+      parameters:
+        - name: created_by
+          in: query
+          description: Only this person's runs. Names are typed at sign-in and not verified, so this is a filter, not access control.
+          schema: { type: string }
+      responses:
+        "200":
+          description: The runs
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/JobList" }
     post:
       summary: Upload a COBOL module and an input file, start a run
       requestBody:
@@ -18,6 +31,7 @@ paths:
               properties:
                 cobol_file: { type: string, format: binary }
                 input_file: { type: string, format: binary }
+                created_by: { type: string, maxLength: 40, description: Name typed at sign-in; not verified }
       responses:
         "202":
           description: Job accepted
@@ -390,12 +404,40 @@ components:
         state: { type: string, enum: [pending, accepted, edited, rejected] }
         edited_code: { type: string, nullable: true }
         decided_at: { type: string, format: date-time }
+        decided_by: { type: string, description: Name typed at sign-in; not verified }
     ReviewRequest:
       type: object
       required: [decision]
       properties:
         decision: { type: string, enum: [accept, edit, reject] }
         edited_code: { type: string }
+        decided_by: { type: string, maxLength: 40 }
+    JobList:
+      type: object
+      required: [jobs]
+      properties:
+        jobs:
+          type: array
+          items: { $ref: "#/components/schemas/JobSummary" }
+    JobSummary:
+      type: object
+      required: [job_id, status, program, attempts, cost_usd, review_state]
+      properties:
+        job_id: { type: string }
+        status: { $ref: "#/components/schemas/JobStatus" }
+        program: { type: string, description: PROGRAM-ID from the COBOL }
+        created_at: { type: string, format: date-time }
+        created_by: { type: string }
+        model: { type: string }
+        records: { type: integer }
+        matched: { type: integer }
+        generated_passed: { type: boolean, description: Whether every generated branch and boundary test matched }
+        attempts: { type: integer }
+        cost_usd: { type: string, description: Python and Java attempts together }
+        review_state: { type: string, enum: [pending, accepted, edited, rejected] }
+        decided_by: { type: string }
+        decided_at: { type: string, format: date-time }
+        error: { type: string }
     Job:
       type: object
       required: [job_id, status]
@@ -403,6 +445,7 @@ components:
         job_id: { type: string }
         status: { $ref: "#/components/schemas/JobStatus" }
         created_at: { type: string, format: date-time }
+        created_by: { type: string, description: Name typed at sign-in; not verified }
         model: { type: string }
         cobol_source: { type: string }
         python_code: { type: string }

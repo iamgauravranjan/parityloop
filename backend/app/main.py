@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, File, Request, UploadFile
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -21,7 +21,18 @@ from .cobol_source import check_records_fit, read_input_file
 from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
-from .models import Evaluation, Health, Job, JobCreated, LogicReport, Review, ReviewRequest, RunOutputs, SourceFiles
+from .models import (
+    Evaluation,
+    Health,
+    Job,
+    JobCreated,
+    JobList,
+    LogicReport,
+    Review,
+    ReviewRequest,
+    RunOutputs,
+    SourceFiles,
+)
 from .parity import compare
 from .pipeline import run_job
 from .report import build_report, render_html
@@ -69,7 +80,11 @@ def dump(job: Job) -> dict:
 
 
 @app.post('/api/v1/jobs', status_code=202, response_model=JobCreated)
-async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)) -> JobCreated:
+async def create_job(
+    cobol_file: UploadFile = File(...),
+    input_file: UploadFile = File(...),
+    created_by: str = Form('', max_length=40),
+) -> JobCreated:
     cobol_bytes, input_bytes = await cobol_file.read(), await input_file.read()
     source = check_cobol(cobol_file.filename or '', cobol_bytes, settings.max_upload_bytes)
     records = check_records(input_bytes, settings.max_upload_bytes)
@@ -86,9 +101,15 @@ async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile 
         input_name=input_file.filename or 'input.txt',
         input_sha256=hashlib.sha256(input_bytes).hexdigest(),
     )
-    job = store.create(source, names)
+    job = store.create(source, names, created_by.strip() or None)
     workers.submit(run_job, job.job_id, records, store, modernizer, settings)
     return JobCreated(job_id=job.job_id, status=job.status)
+
+
+@app.get('/api/v1/jobs', response_model=JobList, response_model_exclude_none=True)
+def list_jobs(created_by: str | None = None) -> JobList:
+    """Names are not checked against a password, so this filter organises runs; it does not protect them."""
+    return JobList(jobs=store.summaries(created_by.strip() if created_by is not None else None))
 
 
 @app.get('/api/v1/jobs/{job_id}')
@@ -178,6 +199,7 @@ def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
             state=states[body.decision],  # type: ignore[arg-type]
             edited_code=body.edited_code if body.decision == 'edit' else None,
             decided_at=datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+            decided_by=(body.decided_by or '').strip() or None,
         )
 
     return JSONResponse(dump(store.update(job_id, decide)))

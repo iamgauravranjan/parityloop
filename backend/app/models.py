@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 JobStatus = Literal['queued', 'running', 'done', 'failed']
 
@@ -205,17 +205,20 @@ class Review(BaseModel):
     state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
     edited_code: str | None = None
     decided_at: str | None = None
+    decided_by: str | None = None  # the name typed at sign-in, not a checked identity
 
 
 class ReviewRequest(BaseModel):
     decision: Literal['accept', 'edit', 'reject']
     edited_code: str | None = None
+    decided_by: str | None = Field(default=None, max_length=40)
 
 
 class Job(BaseModel):
     job_id: str
     status: JobStatus
     created_at: str | None = None
+    created_by: str | None = None  # the name typed at sign-in, not a checked identity
     model: str | None = None
     cobol_source: str | None = None
     python_code: str | None = None
@@ -230,6 +233,30 @@ class Job(BaseModel):
     source_files: SourceFiles | None = None
     review: Review | None = None
     error: ApiErrorBody | None = None
+
+
+class JobSummary(BaseModel):
+    """One row of the runs list: no code and no records."""
+
+    job_id: str
+    status: JobStatus
+    program: str
+    created_at: str | None = None
+    created_by: str | None = None
+    model: str | None = None
+    records: int | None = None
+    matched: int | None = None
+    generated_passed: bool | None = None  # the generated branch and boundary tests
+    attempts: int = 0
+    cost_usd: str = '0'  # Python and Java attempts together
+    review_state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
+    decided_by: str | None = None
+    decided_at: str | None = None
+    error: str | None = None
+
+
+class JobList(BaseModel):
+    jobs: list[JobSummary]
 
 
 class JobCreated(BaseModel):

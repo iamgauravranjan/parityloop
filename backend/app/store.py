@@ -5,15 +5,17 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 
 from .errors import ApiError
-from .models import ApiErrorBody, ErrorDetail, Job, Review, SourceFiles
+from .models import ApiErrorBody, ErrorDetail, Job, JobSummary, Review, SourceFiles
 
 log = logging.getLogger('parityloop.store')
 
@@ -24,6 +26,32 @@ INTERRUPTED = ApiErrorBody(
         retryable=True,
     )
 )
+
+
+PROGRAM_ID = re.compile(r'PROGRAM-ID\s*\.\s*["\']?([A-Z0-9_-]+)', re.IGNORECASE)
+
+
+def summarize(job: Job) -> JobSummary:
+    name = PROGRAM_ID.search(job.cobol_source or '')
+    parity, generated, review = job.parity, job.generated_parity, job.review or Review()
+    attempts = (job.attempts or []) + ((job.java.attempts if job.java else None) or [])
+    return JobSummary(
+        job_id=job.job_id,
+        status=job.status,
+        program=name.group(1).upper() if name else 'Unknown program',
+        created_at=job.created_at,
+        created_by=job.created_by,
+        model=job.model,
+        records=parity.records if parity else None,
+        matched=parity.matched if parity else None,
+        generated_passed=generated.matched == generated.records if generated else None,
+        attempts=len(job.attempts or []),
+        cost_usd=str(sum((Decimal(a.cost_usd) for a in attempts), Decimal(0))),
+        review_state=review.state,
+        decided_by=review.decided_by,
+        decided_at=review.decided_at,
+        error=job.error.error.message if job.error else None,
+    )
 
 
 class JobStore:
@@ -81,11 +109,12 @@ class JobStore:
         tmp.write_text(json.dumps(data), encoding='utf-8')
         os.replace(tmp, self._path)
 
-    def create(self, cobol_source: str, source_files: SourceFiles | None = None) -> Job:
+    def create(self, cobol_source: str, source_files: SourceFiles | None = None, created_by: str | None = None) -> Job:
         job = Job(
             job_id='j_' + secrets.token_hex(6),
             status='queued',
             created_at=datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
+            created_by=created_by,
             cobol_source=cobol_source,
             source_files=source_files,
             review=Review(),
@@ -101,6 +130,16 @@ class JobStore:
             if job is None:
                 raise ApiError('NOT_FOUND', 'Job not found.')
             return job.model_copy(deep=True)
+
+    def summaries(self, created_by: str | None = None) -> list[JobSummary]:
+        """Newest first; only one person's runs when a name is given."""
+        with self._lock:
+            found = [
+                summarize(job)
+                for job in self._jobs.values()
+                if created_by is None or (job.created_by and job.created_by.casefold() == created_by.casefold())
+            ]
+        return found[::-1]
 
     def update(self, job_id: str, change: Callable[[Job], None]) -> Job:
         with self._lock:

@@ -29,6 +29,12 @@ Also new:
 - **Cached fallback**: if Gemini fails and it ported the same program successfully before, that port is
   run again on the new inputs and labelled "cached" on every page of the run.
 
+## Developer and Admin views
+
+The app opens on a sign-in page: type a name and pick a role. A developer sees their own runs; an admin sees every run, who started it, who decided on it, failures and Gemini cost.
+
+This is a **demo sign-in, not security**. There is no password, names are not checked, and the API does not restrict anyone: a person with a run's link can still open it. A real deployment would connect the bank's own sign-in and enforce roles on the server.
+
 ## How a run works
 
 1. **Upload** a COBOL program and a file of fixed-width input records.

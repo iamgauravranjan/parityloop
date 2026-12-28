@@ -11,7 +11,30 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** List runs, newest first, without code or records */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this person's runs. Names are typed at sign-in and not verified, so this is a filter, not access control. */
+                    created_by?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The runs */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JobList"];
+                    };
+                };
+            };
+        };
         put?: never;
         /** Upload a COBOL module and an input file, start a run */
         post: {
@@ -28,6 +51,8 @@ export interface paths {
                         cobol_file: string;
                         /** Format: binary */
                         input_file: string;
+                        /** @description Name typed at sign-in; not verified */
+                        created_by?: string;
                     };
                 };
             };
@@ -585,17 +610,48 @@ export interface components {
             edited_code?: string | null;
             /** Format: date-time */
             decided_at?: string;
+            /** @description Name typed at sign-in; not verified */
+            decided_by?: string;
         };
         ReviewRequest: {
             /** @enum {string} */
             decision: "accept" | "edit" | "reject";
             edited_code?: string;
+            decided_by?: string;
+        };
+        JobList: {
+            jobs: components["schemas"]["JobSummary"][];
+        };
+        JobSummary: {
+            job_id: string;
+            status: components["schemas"]["JobStatus"];
+            /** @description PROGRAM-ID from the COBOL */
+            program: string;
+            /** Format: date-time */
+            created_at?: string;
+            created_by?: string;
+            model?: string;
+            records?: number;
+            matched?: number;
+            /** @description Whether every generated branch and boundary test matched */
+            generated_passed?: boolean;
+            attempts: number;
+            /** @description Python and Java attempts together */
+            cost_usd: string;
+            /** @enum {string} */
+            review_state: "pending" | "accepted" | "edited" | "rejected";
+            decided_by?: string;
+            /** Format: date-time */
+            decided_at?: string;
+            error?: string;
         };
         Job: {
             job_id: string;
             status: components["schemas"]["JobStatus"];
             /** Format: date-time */
             created_at?: string;
+            /** @description Name typed at sign-in; not verified */
+            created_by?: string;
             model?: string;
             cobol_source?: string;
             python_code?: string;

@@ -31,6 +31,18 @@ export default defineConfig({
       env: { VITE_API_BASE_URL: `http://localhost:${apiPort}` },
     },
   ],
-  use: { baseURL: `http://localhost:${webPort}` },
+  use: {
+    baseURL: `http://localhost:${webPort}`,
+    // Most tests start signed in; sign-in itself is tested in tests/login.spec.ts.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${webPort}`,
+          localStorage: [{ name: 'parityloop.session', value: '{"name":"Test Developer","role":"developer"}' }],
+        },
+      ],
+    },
+  },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 })

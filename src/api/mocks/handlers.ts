@@ -8,7 +8,7 @@ import logic from '../../../contract/fixtures/logic.json'
 import timeout from '../../../contract/fixtures/timeout.json'
 import { jobSchema } from '../schemas'
 import { mockOutputs } from './outputs'
-import type { Evaluation, Job, Review } from '../schemas'
+import type { Evaluation, Job, JobSummary, Review } from '../schemas'
 
 const fixtures: Record<string, Job> = {
   j_success: jobSchema.parse(success),
@@ -59,7 +59,36 @@ const notFound = {
   error: { code: 'NOT_FOUND', message: 'Job not found.', retryable: false },
 }
 
+const owners: Record<string, string> = { j_success: 'Asha', j_repair_success: 'Ravi', j_repair_failed: 'Asha' }
+
+function summary(job: Job): JobSummary {
+  const review = reviews.get(job.job_id) ?? job.review
+  return {
+    job_id: job.job_id,
+    status: job.status,
+    program: 'INTCALC',
+    created_at: job.created_at,
+    created_by: owners[job.job_id],
+    model: job.model,
+    records: job.parity?.records,
+    matched: job.parity?.matched,
+    attempts: job.attempts?.length ?? 0,
+    cost_usd: job.attempts?.[0]?.cost_usd ?? '0',
+    review_state: review?.state ?? 'pending',
+    decided_by: review?.decided_by,
+    decided_at: review?.decided_at,
+    error: job.error?.error.message,
+  }
+}
+
 export const handlers = [
+  http.get('*/api/v1/jobs', ({ request }) => {
+    const name = new URL(request.url).searchParams.get('created_by')
+    const all = Object.values(fixtures).map(summary)
+    const jobs = name === null ? all : all.filter((run) => run.created_by?.toLowerCase() === name.toLowerCase())
+    return HttpResponse.json({ jobs })
+  }),
+
   http.post('*/api/v1/jobs', async ({ request }) => {
     const form = await request.formData()
     const file = form.get('cobol_file')
@@ -75,6 +104,8 @@ export const handlers = [
     else if (name.includes('fail')) jobId = 'j_repair_failed'
     else if (name.includes('repair')) jobId = 'j_repair_success'
 
+    const createdBy = form.get('created_by')
+    if (typeof createdBy === 'string') owners[jobId] = createdBy
     started.set(jobId, Date.now())
     reviews.delete(jobId)
     return HttpResponse.json({ job_id: jobId, status: 'queued' }, { status: 202 })
@@ -133,6 +164,7 @@ export const handlers = [
     const body = (await request.json()) as {
       decision: 'accept' | 'edit' | 'reject'
       edited_code?: string
+      decided_by?: string
     }
 
     let review: Review
@@ -141,6 +173,7 @@ export const handlers = [
       review = { state: 'edited', edited_code: body.edited_code ?? null }
     else review = { state: 'rejected', edited_code: null }
 
+    review.decided_by = body.decided_by
     reviews.set(jobId, review)
     return HttpResponse.json({ ...job, review })
   }),

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
+import { roleLabel, signOut, useSession } from '../auth/session'
 import { AiBadge, AiBanner } from './AiStatus'
 import ErrorBoundary from './ErrorBoundary'
 import { Icon } from './icons'
@@ -37,6 +38,7 @@ function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Ic
 
 export default function Layout() {
   const { pathname } = useLocation()
+  const session = useSession()
   // Job links show only on a job page and point at that job.
   const jobId = useMatch('/jobs/:jobId/*')?.params.jobId
   const jobBase = jobId ? `/jobs/${encodeURIComponent(jobId)}` : null
@@ -52,6 +54,7 @@ export default function Layout() {
         {/* A column beside the page; on phones a row that scrolls sideways. */}
         <nav aria-label="Main" className="mt-4 flex gap-1 overflow-x-auto pb-2 [scrollbar-color:#525252_transparent] [scrollbar-width:thin] md:mt-8 md:flex-col md:overflow-visible">
           <NavItem to="/" end label="Upload" icon="upload" />
+          <NavItem to="/runs" label={session?.role === 'admin' ? 'All runs' : 'My runs'} icon="table" />
           <NavItem to="/compare" label="Compare" icon="chart" />
           {jobBase ? (
             <>
@@ -77,7 +80,7 @@ export default function Layout() {
           <p className="min-w-0 truncate text-sm text-neutral-400">
             {jobId ? <span className="font-mono text-neutral-300">{jobId}</span> : 'Verified AI modernization of legacy code'}
           </p>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <AiBadge />
             {pathname === '/' ? null : (
               <Link
@@ -88,6 +91,21 @@ export default function Layout() {
                 New run
               </Link>
             )}
+            {session ? (
+              <div className="flex items-center gap-3 border-l border-white/15 pl-3 text-sm">
+                <p className="max-w-32 leading-tight" data-testid="signed-in-as">
+                  <span className="block truncate font-semibold text-white">{session.name}</span>
+                  <span className="block text-xs text-neutral-400">{roleLabel[session.role]}</span>
+                </p>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="rounded-lg px-2 py-1.5 font-medium whitespace-nowrap text-neutral-400 transition hover:bg-white/10 hover:text-white"
+                >
+                  Sign out
+                </button>
+              </div>
+            ) : null}
           </div>
         </header>
 

@@ -35,7 +35,7 @@ def build_report(job: Job, outputs: RunOutputs | None, logic: LogicReport | None
     return {
         'statement': statement(job),
         'generated_at': datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
-        'run': {'job_id': job.job_id, 'started_at': job.created_at, 'model': job.model},
+        'run': {'job_id': job.job_id, 'started_at': job.created_at, 'started_by': job.created_by, 'model': job.model},
         'cached': job.cached.model_dump() if job.cached else None,
         'program': {
             'file': files.cobol_name if files else None,
@@ -61,6 +61,7 @@ def build_report(job: Job, outputs: RunOutputs | None, logic: LogicReport | None
         'reviewer': {
             'decision': review.state if review else 'pending',
             'decided_at': review.decided_at if review else None,
+            'decided_by': review.decided_by if review else None,
             'edited_code_sha256': _sha(edited),
         },
         'money_impact': job.money_impact.model_dump() if job.money_impact else None,
@@ -147,6 +148,7 @@ def render_html(r: dict[str, Any]) -> str:
         summary.append(['Java, generated tests', _matched(java['generated'])])
     summary.append(['Reviewer decision', r['reviewer']['decision']])
     summary.append(['Decided at', r['reviewer']['decided_at']])
+    summary.append(['Decided by (name typed at sign-in)', r['reviewer']['decided_by']])
     parts.append('<h2>Summary</h2>' + _table(['Item', 'Value'], summary, (1,)))
     if r['code']['python_edited_by_reviewer']:
         parts.append(

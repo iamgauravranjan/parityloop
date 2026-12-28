@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import { apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobSchema, logicReportSchema, runOutputsSchema } from './schemas'
-import type { Evaluation, Health, Job, JobCreated, LogicReport, RunOutputs } from './schemas'
+import { apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema } from './schemas'
+import type { Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -65,11 +65,18 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   return parsed.data
 }
 
-export function createJob(cobolFile: File, inputFile: File): Promise<JobCreated> {
+export function createJob(cobolFile: File, inputFile: File, createdBy?: string): Promise<JobCreated> {
   const form = new FormData()
   form.append('cobol_file', cobolFile)
   form.append('input_file', inputFile)
+  if (createdBy) form.append('created_by', createdBy)
   return request('/api/v1/jobs', jobCreatedSchema, { method: 'POST', body: form })
+}
+
+// Without a name: every run.
+export function getRuns(createdBy?: string): Promise<JobList> {
+  const query = createdBy === undefined ? '' : `?created_by=${encodeURIComponent(createdBy)}`
+  return request(`/api/v1/jobs${query}`, jobListSchema)
 }
 
 export function getJob(jobId: string): Promise<Job> {
@@ -93,11 +100,12 @@ export function reviewJob(
   jobId: string,
   decision: 'accept' | 'edit' | 'reject',
   editedCode?: string,
+  decidedBy?: string,
 ): Promise<Job> {
   return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/review`, jobSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ decision, edited_code: editedCode }),
+    body: JSON.stringify({ decision, edited_code: editedCode, decided_by: decidedBy }),
   })
 }
 
