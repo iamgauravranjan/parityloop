@@ -140,6 +140,79 @@ already matches. Return JSON with python_code: the complete corrected module, no
 """
 
 
+JAVA_IO_CONVENTION = """\
+Java port I/O convention:
+- public final class Ported with public static void main(String[] args). args[0] is the input
+  file path. Read fixed-width records from that file and print exactly one output line per
+  record as FIELD=VALUE;FIELD=VALUE.
+- Allowed imports: java.* standard library and CobolDecimal. No third-party libraries.
+- Use java.math.BigDecimal only for decimal values; never double or float.
+- Compiler: javac --release 21.
+
+CobolDecimal signatures:
+- D(BigDecimal), D(long), D(String) -> BigDecimal
+- parseDisplay(String text, int digits, int scale) -> BigDecimal
+- parseDisplay(String text, int digits, int scale, boolean signed) -> BigDecimal
+- compute(BigDecimal value, int places) -> BigDecimal
+- compute(BigDecimal value, int places, boolean rounded) -> BigDecimal
+- compute(BigDecimal value, int places, boolean rounded, Integer intDigits, boolean onSizeError) -> BigDecimal
+- move(BigDecimal value, int intDigits, int places, boolean signed) -> BigDecimal
+- formatDisplay(BigDecimal value, int intDigits, int places, boolean signed) -> String
+- formatEdited(BigDecimal value, String pic) -> String
+- INTERMEDIATE_CONTEXT is a java.math.MathContext for 60-digit HALF_EVEN intermediate maths.
+- SizeError is thrown by compute on ON SIZE ERROR.
+"""
+
+JAVA_SYSTEM_PORTER = (
+    'You port legacy COBOL banking programs to Java that gives exactly the same output '
+    'on every input.\n\n' + JAVA_IO_CONVENTION
+)
+
+
+def translate_java_prompt(cobol_source: str, analysis: Analysis) -> str:
+    return f"""Port this COBOL program to Java following the convention and rules above.
+
+{JAVA_IO_CONVENTION}
+
+{_analysis_summary(analysis)}
+
+COBOL (numbered `NNNN|line as written`):
+{numbered(cobol_source)}
+
+Return JSON with java_code: the complete source for public class Ported, no Markdown fences.
+"""
+
+
+def repair_java_prompt(
+    cobol_source: str,
+    analysis: Analysis,
+    previous_code: str,
+    mismatches: list[Mismatch],
+    compile_error: str | None = None,
+) -> str:
+    cases = '\n'.join(
+        f'- record {m.record}: input {m.input_record!r}, field {m.field}: COBOL printed {m.expected!r}, '
+        f'Java printed {m.got!r}'
+        for m in mismatches
+    )
+    compile_section = f'\nJava compile error:\n{compile_error}\n' if compile_error else ''
+    mismatches_section = f'Mismatches:\n{cases}\n' if cases else ''
+    return f"""Your Java port differs from COBOL or fails to compile.
+{compile_section}
+{mismatches_section}
+{_analysis_summary(analysis)}
+
+COBOL (numbered `NNNN|line as written`):
+{numbered(cobol_source)}
+
+Previous Java:
+{previous_code}
+
+Fix the Java port and keep behaviour that already matches. Return JSON with java_code:
+the complete corrected source for public class Ported, no Markdown fences.
+"""
+
+
 def one_shot_prompt(cobol_source: str) -> str:
     return f"""Convert this COBOL program to Python.
 
@@ -200,4 +273,10 @@ CODE_SCHEMA = {
     'type': 'object',
     'properties': {'python_code': {'type': 'string'}},
     'required': ['python_code'],
+}
+
+JAVA_CODE_SCHEMA = {
+    'type': 'object',
+    'properties': {'java_code': {'type': 'string'}},
+    'required': ['java_code'],
 }

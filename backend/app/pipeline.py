@@ -60,19 +60,35 @@ def repair_loop(
     tokens = analysis.usage.tokens
     cost = analysis.usage.cost_usd
     attempts: list[Attempt] = []
-    translation = modernizer.translate(source, analysis)
+    translation = modernizer.translate_java(source, analysis) if target == 'java' else modernizer.translate(source, analysis)
     comparison: Comparison | None = None
+    compile_error: str | None = None
     for n in range(1, max_attempts + 1):
         if n > 1:
-            assert comparison is not None
-            translation = modernizer.repair(source, analysis, translation.python_code, comparison.mismatches[:20])
+            previous = (translation.java_code or '') if target == 'java' else translation.python_code
+            mismatches = comparison.mismatches[:20] if comparison is not None else []
+            translation = (
+                modernizer.repair_java(source, analysis, previous, mismatches, compile_error)
+                if target == 'java'
+                else modernizer.repair(source, analysis, previous, mismatches)
+            )
         run_started = time.monotonic()
-        code = translation.python_code
-        run = run_java(code, input_path, settings) if target == 'java' else run_python(code, input_path, settings)
+        code = (translation.java_code or '') if target == 'java' else translation.python_code
+        try:
+            run = run_java(code, input_path, settings) if target == 'java' else run_python(code, input_path, settings)
+        except ApiError as exc:
+            if target == 'java' and exc.code == 'COMPILE_ERROR':
+                compile_error = exc.message
+                if n == max_attempts:
+                    raise
+                continue
+            raise
+        compile_error = None
         run_seconds = time.monotonic() - run_started
         comparison = compare(records, expected, run.lines, run.error)
         if not comparison.passed and run.error is None:
-            add_shrunk(comparison, source, translation.python_code, analysis, settings, target)
+            port_code = code
+            add_shrunk(comparison, source, port_code, analysis, settings, target)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
         attempt = Attempt(
@@ -81,7 +97,7 @@ def repair_loop(
             tokens=translation.usage.tokens + (analysis.usage.tokens if n == 1 else 0),
             seconds=round(translation.usage.seconds + run_seconds, 2),
             cost_usd=money(translation.usage.cost_usd + (analysis.usage.cost_usd if n == 1 else Decimal(0))),
-            python_code=translation.python_code,
+            python_code=translation.python_code if target != 'java' else (translation.java_code or ''),
         )
         attempts.append(attempt)
         if on_attempt:
@@ -89,7 +105,8 @@ def repair_loop(
         if comparison.passed:
             break
     assert comparison is not None
-    return LoopResult(analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost)
+    final_code = translation.java_code or '' if target == 'java' else translation.python_code
+    return LoopResult(analysis, attempts, final_code, comparison, time.monotonic() - started, tokens, cost)
 
 
 def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings,

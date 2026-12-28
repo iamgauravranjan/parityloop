@@ -31,6 +31,13 @@ UNKNOWN_PY = """def run(records):
     raise NotImplementedError('The offline fake cannot port this program; set GEMINI_API_KEY.')
 """
 
+UNKNOWN_JAVA = """public class Ported {
+    public static void main(String[] args) {
+        throw new UnsupportedOperationException("The offline fake cannot port this program; set GEMINI_API_KEY.");
+    }
+}
+"""
+
 
 def _pic_length(pic: str) -> int:
     length = 0
@@ -56,6 +63,16 @@ def _first_try(code: str) -> str:
 def _program_id(source: str) -> str:
     match = re.search(r'PROGRAM-ID\.\s*([A-Z0-9-]+)', source, re.IGNORECASE)
     return match.group(1).upper() if match else ''
+
+
+def _java_reference(source: str) -> Path | None:
+    program_id = _program_id(source)
+    for folder in sorted(settings.samples_dir.iterdir()) if settings.samples_dir.exists() else []:
+        program = folder / 'program.cbl'
+        reference = folder / 'reference.java'
+        if program.exists() and reference.exists() and _program_id(program.read_text(encoding='utf-8')) == program_id:
+            return reference
+    return None
 
 
 def _usage(tokens: int) -> Usage:
@@ -111,6 +128,26 @@ class FakeModernizer:
     ) -> Translation:
         reference = _references(settings.samples_dir).get(_program_id(cobol_source))
         return Translation(reference if reference is not None else previous_code, _usage(2400))
+
+    def translate_java(self, cobol_source: str, analysis: Analysis) -> Translation:
+        program = _java_reference(cobol_source)
+        if program is None:
+            return Translation('', _usage(1200), UNKNOWN_JAVA)
+        code = program.read_text(encoding='utf-8').replace('2, true, 7, false', '2, false, 7, false')
+        return Translation('', _usage(1800), code)
+
+    def repair_java(
+        self,
+        cobol_source: str,
+        analysis: Analysis,
+        previous_code: str,
+        mismatches: list[Mismatch],
+        compile_error: str | None = None,
+    ) -> Translation:
+        program = _java_reference(cobol_source)
+        if program is None:
+            return Translation('', _usage(2400), previous_code)
+        return Translation('', _usage(2400), program.read_text(encoding='utf-8'))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self.translate(cobol_source, Analysis(rules=[], traps=[]))

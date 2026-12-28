@@ -11,6 +11,8 @@ from app.runners.java import run_java
 from app.ai.fake import FakeModernizer
 from app.parity import compare
 from app.shrink import shrink_failures
+from app.pipeline import repair_loop
+from app import pipeline
 
 
 needs_java = pytest.mark.skipif(
@@ -78,3 +80,23 @@ def test_java_shrinker_still_finds_failure(tmp_path):
     layout = FakeModernizer().analyze(source).input_layout
     shrunk = shrink_failures(source, wrong, layout, comparison.mismatches, settings, target='java')
     assert shrunk
+
+
+@needs_java
+@pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
+def test_fake_modernizer_java_translate_fail_repair_pass(monkeypatch):
+    folder = settings.samples_dir / 'emi'
+    source = (folder / 'program.cbl').read_text(encoding='utf-8')
+    input_path = folder / 'input.txt'
+    records = input_path.read_text(encoding='utf-8').splitlines()
+    expected = cobol_outputs(source, input_path, settings)
+
+    def forbidden_python(*args, **kwargs):
+        raise AssertionError('Java repair loop called run_python')
+
+    monkeypatch.setattr(pipeline, 'run_python', forbidden_python)
+    result = repair_loop(
+        source, records, input_path, expected, FakeModernizer(), settings, 3, target='java'
+    )
+    assert result.comparison.passed
+    assert len(result.attempts) >= 2
