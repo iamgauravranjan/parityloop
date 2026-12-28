@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useJob } from '../../api/hooks'
 import { ApiRequestError } from '../../api/client'
 import { isOffline, modelLabel } from '../../api/aiModel'
+import { useSession } from '../../auth/session'
 import type { Job } from '../../api/schemas'
 import { CachedBanner } from '../../components/CachedBanner'
 import { ErrorState } from '../../components/ErrorState'
@@ -174,6 +175,7 @@ function Verdict({ job }: { job: Job }) {
 }
 
 function Stats({ job }: { job: Job }) {
+  const admin = useSession()?.role === 'admin'
   const parity = job.parity
   const attempts = job.attempts ?? []
   const tokens = attempts.reduce((sum, a) => sum + a.tokens, 0)
@@ -199,7 +201,11 @@ function Stats({ job }: { job: Job }) {
         hint={`${(job.rules ?? []).length} rules, ${(job.traps ?? []).length} traps found`}
         tone="warn"
       />
-      <StatTile icon="coin" label={isOffline(job.model) ? 'Simulated AI cost' : 'Gemini cost'} value={`$${sumDecimals(attempts.map((a) => a.cost_usd))}`} hint={`${tokens.toLocaleString()} tokens`} />
+      {admin ? (
+        <StatTile icon="coin" label={isOffline(job.model) ? 'Simulated AI cost' : 'Gemini cost'} value={`$${sumDecimals(attempts.map((a) => a.cost_usd))}`} hint={`${tokens.toLocaleString()} tokens`} />
+      ) : (
+        <StatTile icon="alert" label="COBOL traps" value={(job.traps ?? []).length} hint="Lines where a simple port goes wrong" />
+      )}
     </div>
   )
 }
@@ -210,7 +216,7 @@ const resultLinks: Array<{ to: string; title: string; text: string; icon: IconNa
   { to: 'logic', title: 'Logic match', text: 'Each rule mapped to both programs, branches exercised and boundary tests.', icon: 'layers' },
   { to: 'review', title: 'Review', text: 'Rules, traps and side-by-side code. Accept, edit or reject.', icon: 'user' },
   { to: 'parity', title: 'Parity', text: 'Field-by-field comparison and any mismatching records.', icon: 'scale' },
-  { to: 'attempts', title: 'Attempts', text: 'The repair loop: every attempt, its cost and its code.', icon: 'repair' },
+  { to: 'attempts', title: 'Attempts', text: 'The repair loop: every attempt, its result and its code.', icon: 'repair' },
 ]
 
 export default function RunPage() {

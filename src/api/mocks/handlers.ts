@@ -8,7 +8,7 @@ import logic from '../../../contract/fixtures/logic.json'
 import timeout from '../../../contract/fixtures/timeout.json'
 import { jobSchema } from '../schemas'
 import { mockOutputs } from './outputs'
-import type { Evaluation, Job, JobSummary, Review } from '../schemas'
+import type { Activity, Evaluation, Job, JobSummary, Review } from '../schemas'
 
 const fixtures: Record<string, Job> = {
   j_success: jobSchema.parse(success),
@@ -81,13 +81,36 @@ function summary(job: Job): JobSummary {
   }
 }
 
+// The mocks do not refuse other people's runs; the real server does.
+function user(request: Request) {
+  return {
+    name: decodeURIComponent(request.headers.get('X-User-Name') ?? ''),
+    admin: request.headers.get('X-User-Role') === 'admin',
+  }
+}
+
+const activity: Activity[] = [
+  { at: '2026-12-28T10:07:00Z', person: 'Meera', action: 'accepted', job_id: 'j_repair_success', program: 'INTCALC' },
+  { at: '2026-12-28T10:05:00Z', person: 'Ravi', action: 'finished', job_id: 'j_repair_success', program: 'INTCALC' },
+  { at: '2026-12-28T10:04:00Z', person: 'Ravi', action: 'started', job_id: 'j_repair_success', program: 'INTCALC' },
+]
+
 export const handlers = [
   http.get('*/api/v1/jobs', ({ request }) => {
-    const name = new URL(request.url).searchParams.get('created_by')
+    const { name, admin } = user(request)
     const all = Object.values(fixtures).map(summary)
-    const jobs = name === null ? all : all.filter((run) => run.created_by?.toLowerCase() === name.toLowerCase())
-    return HttpResponse.json({ jobs })
+    const mine = all.filter((run) => run.created_by?.toLowerCase() === name.toLowerCase())
+    return HttpResponse.json({ jobs: admin ? all : mine.map((run) => ({ ...run, cost_usd: undefined })) })
   }),
+
+  http.get('*/api/v1/activity', ({ request }) =>
+    user(request).admin
+      ? HttpResponse.json({ activity })
+      : HttpResponse.json(
+          { error: { code: 'FORBIDDEN', message: 'Only an admin can see the activity history.', retryable: false } },
+          { status: 403 },
+        ),
+  ),
 
   http.post('*/api/v1/jobs', async ({ request }) => {
     const form = await request.formData()
@@ -104,8 +127,7 @@ export const handlers = [
     else if (name.includes('fail')) jobId = 'j_repair_failed'
     else if (name.includes('repair')) jobId = 'j_repair_success'
 
-    const createdBy = form.get('created_by')
-    if (typeof createdBy === 'string') owners[jobId] = createdBy
+    owners[jobId] = user(request).name
     started.set(jobId, Date.now())
     reviews.delete(jobId)
     return HttpResponse.json({ job_id: jobId, status: 'queued' }, { status: 202 })
@@ -164,7 +186,6 @@ export const handlers = [
     const body = (await request.json()) as {
       decision: 'accept' | 'edit' | 'reject'
       edited_code?: string
-      decided_by?: string
     }
 
     let review: Review
@@ -173,7 +194,7 @@ export const handlers = [
       review = { state: 'edited', edited_code: body.edited_code ?? null }
     else review = { state: 'rejected', edited_code: null }
 
-    review.decided_by = body.decided_by
+    review.decided_by = user(request).name
     reviews.set(jobId, review)
     return HttpResponse.json({ ...job, review })
   }),

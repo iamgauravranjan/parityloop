@@ -35,7 +35,7 @@ gcloud run deploy parityloop --source . --region asia-south1 --allow-unauthentic
 
 Why these flags:
 
-- `--max-instances 1`: jobs live in the instance (a JSON file in `/tmp`). With more than
+- `--max-instances 1`: jobs live in the instance (an SQLite database in `/tmp`). With more than
   one instance, polling for a job could reach an instance that does not have it.
 - `--no-cpu-throttling`: jobs run in a background thread after the upload returns.
   With CPU throttled outside requests, a run would crawl.

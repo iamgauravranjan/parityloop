@@ -2,17 +2,18 @@ openapi: 3.0.3
 info:
   title: ParityLoop API
   version: 1.7.0
+  description: >
+    Every jobs and activity request needs the headers X-User-Name (percent-encoded) and X-User-Role. They come from a
+    demo sign-in without a password, so the roles organise what people see; they do not protect real data.
+    Without them the answer is 401 NOT_SIGNED_IN; a developer opening another person's run gets 403 FORBIDDEN.
 servers:
   - url: http://localhost:8000
 paths:
   /api/v1/jobs:
     get:
       summary: List runs, newest first, without code or records
-      parameters:
-        - name: created_by
-          in: query
-          description: Only this person's runs. Names are typed at sign-in and not verified, so this is a filter, not access control.
-          schema: { type: string }
+      description: Every run for an admin. A developer gets their own runs, without cost.
+      security: [{ userName: [], userRole: [] }]
       responses:
         "200":
           description: The runs
@@ -31,7 +32,6 @@ paths:
               properties:
                 cobol_file: { type: string, format: binary }
                 input_file: { type: string, format: binary }
-                created_by: { type: string, maxLength: 40, description: Name typed at sign-in; not verified }
       responses:
         "202":
           description: Job accepted
@@ -137,6 +137,17 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Job" }
         "404": { $ref: "#/components/responses/Error" }
+  /api/v1/activity:
+    get:
+      summary: Who started, finished and decided on runs, newest first (admins only)
+      security: [{ userName: [], userRole: [] }]
+      responses:
+        "200":
+          description: The latest 200 entries
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ActivityList" }
+        "403": { $ref: "#/components/responses/Error" }
   /api/v1/evaluations/latest:
     get:
       summary: Baseline versus ParityLoop results
@@ -156,6 +167,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Health" }
 components:
+  securitySchemes:
+    userName: { type: apiKey, in: header, name: X-User-Name }
+    userRole: { type: apiKey, in: header, name: X-User-Role, description: developer or admin }
   responses:
     Error:
       description: Error
@@ -173,7 +187,7 @@ components:
           properties:
             code:
               type: string
-              enum: [INVALID_INPUT, COMPILE_ERROR, GEMINI_RATE_LIMIT, GEMINI_UNAVAILABLE, TIMEOUT, NOT_FOUND, INTERNAL_ERROR]
+              enum: [INVALID_INPUT, COMPILE_ERROR, GEMINI_RATE_LIMIT, GEMINI_UNAVAILABLE, TIMEOUT, NOT_FOUND, NOT_SIGNED_IN, FORBIDDEN, INTERNAL_ERROR]
             message: { type: string }
             retryable: { type: boolean }
     JobCreated:
@@ -411,7 +425,6 @@ components:
       properties:
         decision: { type: string, enum: [accept, edit, reject] }
         edited_code: { type: string }
-        decided_by: { type: string, maxLength: 40 }
     JobList:
       type: object
       required: [jobs]
@@ -419,9 +432,25 @@ components:
         jobs:
           type: array
           items: { $ref: "#/components/schemas/JobSummary" }
+    ActivityList:
+      type: object
+      required: [activity]
+      properties:
+        activity:
+          type: array
+          items: { $ref: "#/components/schemas/Activity" }
+    Activity:
+      type: object
+      required: [at, action, job_id, program]
+      properties:
+        at: { type: string, format: date-time }
+        person: { type: string }
+        action: { type: string, enum: [started, finished, failed, accepted, accepted_with_edits, rejected] }
+        job_id: { type: string }
+        program: { type: string }
     JobSummary:
       type: object
-      required: [job_id, status, program, attempts, cost_usd, review_state]
+      required: [job_id, status, program, attempts, review_state]
       properties:
         job_id: { type: string }
         status: { $ref: "#/components/schemas/JobStatus" }
@@ -433,7 +462,7 @@ components:
         matched: { type: integer }
         generated_passed: { type: boolean, description: Whether every generated branch and boundary test matched }
         attempts: { type: integer }
-        cost_usd: { type: string, description: Python and Java attempts together }
+        cost_usd: { type: string, description: Python and Java attempts together; sent to admins only }
         review_state: { type: string, enum: [pending, accepted, edited, rejected] }
         decided_by: { type: string }
         decided_at: { type: string, format: date-time }

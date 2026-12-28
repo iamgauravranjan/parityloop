@@ -20,6 +20,18 @@ export function totals(runs: JobSummary[]) {
     problems: outcomes.filter((o) => o === 'mismatch' || o === 'failed').length,
     waiting: runs.filter((run) => run.status === 'done' && run.review_state === 'pending').length,
     geminiRuns: paid.length,
-    geminiCost: paid.reduce((sum, run) => sum + Number(run.cost_usd), 0),
+    geminiCost: paid.reduce((sum, run) => sum + Number(run.cost_usd ?? 0), 0),
   }
+}
+
+// One entry per person, most runs first. Names that differ only in capitals are the same person.
+export function byPerson(runs: JobSummary[]) {
+  const groups = new Map<string, JobSummary[]>()
+  for (const run of runs) {
+    const key = run.created_by?.toLowerCase() ?? ''
+    groups.set(key, [...(groups.get(key) ?? []), run])
+  }
+  return [...groups.values()]
+    .map((own) => ({ name: own[0].created_by, ...totals(own) }))
+    .sort((a, b) => b.runs - a.runs)
 }

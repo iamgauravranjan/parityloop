@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.main import app
 
-client = TestClient(app)
+ME = {'X-User-Name': 'Asha', 'X-User-Role': 'developer'}
+client = TestClient(app, headers=ME)
 SAMPLE = settings.samples_dir / 'tds'
 needs_cobc = pytest.mark.skipif(not settings.cobc, reason='GnuCOBOL (cobc) is not installed')
 
@@ -67,7 +68,7 @@ def test_job_repairs_until_outputs_match_then_review():
     assert edited.status_code == 200
     saved = edited.json()['review']
     assert saved.pop('decided_at').endswith('Z')
-    assert saved == {'state': 'edited', 'edited_code': good}
+    assert saved == {'state': 'edited', 'edited_code': good, 'decided_by': 'Asha'}
     rejected = client.post(f'/api/v1/jobs/{job["job_id"]}/review', json={'decision': 'reject'})
     assert rejected.json()['review']['state'] == 'rejected'
 
@@ -191,7 +192,7 @@ def test_unexpected_errors_keep_the_error_shape(monkeypatch):
         raise RuntimeError('boom')
 
     monkeypatch.setattr('app.main.active_ai', broken)
-    quiet = TestClient(app, raise_server_exceptions=False)
+    quiet = TestClient(app, raise_server_exceptions=False, headers=ME)
     assert_error(quiet.get('/api/v1/health'), 500, 'INTERNAL_ERROR')
 
 

@@ -64,7 +64,7 @@ function RunRow({ run, admin }: { run: JobSummary; admin: boolean }) {
           {run.model && isOffline(run.model) ? (
             <span className="text-neutral-500">Offline practice</span>
           ) : (
-            cost(Number(run.cost_usd))
+            cost(Number(run.cost_usd ?? 0))
           )}
         </td>
       ) : null}
@@ -75,13 +75,15 @@ function RunRow({ run, admin }: { run: JobSummary; admin: boolean }) {
 export default function RunsPage() {
   const session = useSession()
   const admin = session?.role === 'admin'
-  const runs = useRuns(admin ? undefined : session?.name)
+  const runs = useRuns()
   const [person, setPerson] = useState('')
+  const [result, setResult] = useState<Outcome | ''>('')
 
   const all = runs.data?.jobs ?? []
   const people = [...new Set(all.flatMap((run) => (run.created_by ? [run.created_by] : [])))].sort()
-  const shown = person ? all.filter((run) => run.created_by === person) : all
-  const sum = totals(shown)
+  const chosen = person ? all.filter((run) => run.created_by === person) : all
+  const shown = result ? chosen.filter((run) => outcome(run) === result) : chosen
+  const sum = totals(chosen)
 
   return (
     <>
@@ -90,7 +92,8 @@ export default function RunsPage() {
         title={admin ? 'All runs' : 'My runs'}
         subtitle={admin ? 'Every conversion: who ran it, how it went and who approved it.' : `Conversions started by ${session?.name}.`}
         actions={
-          admin && people.length > 0 ? (
+          <>
+          {admin && people.length > 0 ? (
             <label className="flex items-center gap-2 text-sm font-medium text-neutral-600">
               Started by
               <select
@@ -104,7 +107,23 @@ export default function RunsPage() {
                 ))}
               </select>
             </label>
-          ) : null
+          ) : null}
+            <label className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+              Result
+              <select
+                value={result}
+                onChange={(event) => setResult(event.target.value as Outcome | '')}
+                className="rounded-xl border border-neutral-300 bg-white px-3 py-2 text-neutral-900"
+              >
+                <option value="">Any</option>
+                {Object.entries(outcomePill).map(([value, pill]) => (
+                  <option key={value} value={value}>
+                    {pill.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
         }
       />
 
@@ -135,8 +154,10 @@ export default function RunsPage() {
 
           {shown.length === 0 ? (
             <Card className="p-10 text-center">
-              <p className="font-semibold">No runs yet</p>
-              <p className="mt-1 text-sm text-neutral-500">Runs appear here as soon as they start.</p>
+              <p className="font-semibold">{all.length ? 'No runs match these filters' : 'No runs yet'}</p>
+              <p className="mt-1 text-sm text-neutral-500">
+                {all.length ? 'Choose another result or person above.' : 'Runs appear here as soon as they start.'}
+              </p>
               <Link to="/" className={`${buttonClasses.primary} mt-5`}>
                 Start a run
               </Link>

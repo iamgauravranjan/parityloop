@@ -8,6 +8,8 @@ const hints: Record<string, string> = {
   GEMINI_UNAVAILABLE: 'The AI service is unavailable right now. Try again soon.',
   TIMEOUT: 'The run took too long. Try a smaller input file.',
   NOT_FOUND: 'We could not find that job.',
+  NOT_SIGNED_IN: 'Sign out and sign in again.',
+  FORBIDDEN: 'Your own runs are under My runs.',
   NETWORK_ERROR: 'Cannot reach the server. Check that the backend is running.',
   INTERNAL_ERROR: 'This is a problem on our side, not in your files.',
   CONTRACT_MISMATCH: 'The server sent data in an unexpected format.',

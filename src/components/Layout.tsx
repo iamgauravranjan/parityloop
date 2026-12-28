@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
 import { roleLabel, signOut, useSession } from '../auth/session'
 import { AiBadge, AiBanner } from './AiStatus'
@@ -39,6 +40,7 @@ function NavItem({ to, label, icon, end }: { to: string; label: string; icon: Ic
 export default function Layout() {
   const { pathname } = useLocation()
   const session = useSession()
+  const queryClient = useQueryClient()
   // Job links show only on a job page and point at that job.
   const jobId = useMatch('/jobs/:jobId/*')?.params.jobId
   const jobBase = jobId ? `/jobs/${encodeURIComponent(jobId)}` : null
@@ -55,6 +57,7 @@ export default function Layout() {
         <nav aria-label="Main" className="mt-4 flex gap-1 overflow-x-auto pb-2 [scrollbar-color:#525252_transparent] [scrollbar-width:thin] md:mt-8 md:flex-col md:overflow-visible">
           <NavItem to="/" end label="Upload" icon="upload" />
           <NavItem to="/runs" label={session?.role === 'admin' ? 'All runs' : 'My runs'} icon="table" />
+          {session?.role === 'admin' ? <NavItem to="/activity" label="Activity" icon="clock" /> : null}
           <NavItem to="/compare" label="Compare" icon="chart" />
           {jobBase ? (
             <>
@@ -99,7 +102,10 @@ export default function Layout() {
                 </p>
                 <button
                   type="button"
-                  onClick={signOut}
+                  onClick={() => {
+                    signOut()
+                    queryClient.clear() // the next person must not see this one's runs
+                  }}
                   className="rounded-lg px-2 py-1.5 font-medium whitespace-nowrap text-neutral-400 transition hover:bg-white/10 hover:text-white"
                 >
                   Sign out

@@ -53,6 +53,23 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(decision).toHaveText('No decision yet.')
   await page.getByRole('region', { name: 'Decision' }).getByRole('button', { name: 'Accept' }).click()
   await expect(decision).toHaveText('Accepted.')
+
+  // Someone else cannot open this run; an admin can, and sees who decided.
+  const address = page.url()
+  const signInAs = async (name: string, role: 'Developer' | 'Admin') => {
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.getByLabel('Your name').fill(name)
+    await page.getByText(role, { exact: true }).click()
+    await page.getByRole('button', { name: `Continue as ${role}` }).click()
+    await expect(page.getByTestId('signed-in-as')).toContainText(name)
+  }
+  await signInAs('Ravi', 'Developer')
+  await page.goto(address)
+  await expect(page.getByRole('alert')).toContainText('started by someone else')
+  await signInAs('Meera', 'Admin')
+  await page.goto('/activity')
+  await expect(page.getByRole('table', { name: 'Activity' }).locator('tbody tr').first()).toContainText('Accepted')
+  await expect(page.getByRole('table', { name: 'People' })).toContainText('Test Developer')
 })
 
 test('upload page checks record width before sending', async ({ page }) => {

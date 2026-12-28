@@ -163,7 +163,7 @@ def test_missing_jdk_keeps_the_python_result():
 
 
 def test_java_port_interrupted_by_a_restart(tmp_path):
-    store = JobStore(tmp_path / 'jobs.json')
+    store = JobStore(tmp_path / 'runs.db')
     job = store.create('source')
 
     def python_done(j):
@@ -172,5 +172,5 @@ def test_java_port_interrupted_by_a_restart(tmp_path):
 
     store.update(job.job_id, python_done)
     assert store.active_count() == 1
-    again = JobStore(tmp_path / 'jobs.json').get(job.job_id)
+    again = JobStore(tmp_path / 'runs.db').get(job.job_id)
     assert again.status == 'done' and again.java.status == 'error'

@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getSession } from '../auth/session'
-import { createJob, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, reviewJob } from './client'
+import { createJob, getActivity, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, reviewJob } from './client'
 import type { ApiRequestError } from './client'
-import type { Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
 
 export function useJob(jobId: string | undefined) {
   return useQuery<Job, ApiRequestError>({
@@ -20,10 +19,19 @@ export function useJob(jobId: string | undefined) {
   })
 }
 
-export function useRuns(createdBy?: string) {
+export function useRuns() {
   return useQuery<JobList, ApiRequestError>({
-    queryKey: ['runs', createdBy ?? null],
-    queryFn: () => getRuns(createdBy),
+    queryKey: ['runs'],
+    queryFn: getRuns,
+    refetchInterval: 5000,
+    retry: (failureCount, error) => error.retryable && failureCount < 2,
+  })
+}
+
+export function useActivity() {
+  return useQuery<ActivityList, ApiRequestError>({
+    queryKey: ['activity'],
+    queryFn: getActivity,
     refetchInterval: 5000,
     retry: (failureCount, error) => error.retryable && failureCount < 2,
   })
@@ -48,7 +56,7 @@ export function useLogic(jobId: string, javaStatus?: string) {
 
 export function useCreateJob() {
   return useMutation<JobCreated, ApiRequestError, { cobolFile: File; inputFile: File }>({
-    mutationFn: ({ cobolFile, inputFile }) => createJob(cobolFile, inputFile, getSession()?.name),
+    mutationFn: ({ cobolFile, inputFile }) => createJob(cobolFile, inputFile),
   })
 }
 
@@ -59,7 +67,7 @@ export function useReviewJob() {
     ApiRequestError,
     { jobId: string; decision: 'accept' | 'edit' | 'reject'; editedCode?: string }
   >({
-    mutationFn: ({ jobId, decision, editedCode }) => reviewJob(jobId, decision, editedCode, getSession()?.name),
+    mutationFn: ({ jobId, decision, editedCode }) => reviewJob(jobId, decision, editedCode),
     onSuccess: (job) => {
       queryClient.setQueryData(['job', job.job_id], job)
     },

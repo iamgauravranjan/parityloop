@@ -29,11 +29,19 @@ Also new:
 - **Cached fallback**: if Gemini fails and it ported the same program successfully before, that port is
   run again on the new inputs and labelled "cached" on every page of the run.
 
-## Developer and Admin views
+## Developer and Admin views, and the database
 
-The app opens on a sign-in page: type a name and pick a role. A developer sees their own runs; an admin sees every run, who started it, who decided on it, failures and Gemini cost.
+The app opens on a sign-in page: type a name and pick a role.
 
-This is a **demo sign-in, not security**. There is no password, names are not checked, and the API does not restrict anyone: a person with a run's link can still open it. A real deployment would connect the bank's own sign-in and enforce roles on the server.
+| | Developer | Admin |
+| --- | --- | --- |
+| Runs | Their own | Everyone's |
+| In a run | Code, outputs, traps, logic, attempts, decision | The same, plus what it cost |
+| Extra page | | Activity: totals per person, and who started, finished, accepted or rejected what |
+
+The server applies these rules to every request. It is still a **demo sign-in, not security**: there is no password, so anyone can pick a name or the admin role. A real deployment would connect the bank's own sign-in. Use synthetic data only.
+
+Everything about a run is kept in one SQLite database, `backend/.work/parityloop.db`: the code, rules, attempts and decision (`runs`), each uploaded record with its COBOL, Python and Java output (`records`), the output totals and the logic and trap report (`reports`), and the history (`activity`). Runs saved as files by older versions are imported on the first start; the old files are left as they were. Two things stay in files: ports saved for when Gemini is down, and evaluation results.
 
 ## How a run works
 

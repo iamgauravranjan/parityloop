@@ -1,6 +1,7 @@
 import type { z } from 'zod'
-import { apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema } from './schemas'
-import type { Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
+import { getSession } from '../auth/session'
+import { activityListSchema, apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -20,11 +21,22 @@ function baseUrl(): string {
   return (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? ''
 }
 
+// The server decides what to send from who is signed in. Names are encoded: headers cannot carry every script.
+function withUser(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers)
+  const session = getSession()
+  if (session) {
+    headers.set('X-User-Name', encodeURIComponent(session.name))
+    headers.set('X-User-Role', session.role)
+  }
+  return { ...init, headers }
+}
+
 // Any answer with an error status becomes an ApiRequestError.
 async function send(path: string, init?: RequestInit): Promise<Response> {
   let res: Response
   try {
-    res = await fetch(baseUrl() + path, init)
+    res = await fetch(baseUrl() + path, withUser(init))
   } catch {
     throw new ApiRequestError('NETWORK_ERROR', 'Cannot reach the server.', true, 0)
   }
@@ -65,18 +77,20 @@ async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit
   return parsed.data
 }
 
-export function createJob(cobolFile: File, inputFile: File, createdBy?: string): Promise<JobCreated> {
+export function createJob(cobolFile: File, inputFile: File): Promise<JobCreated> {
   const form = new FormData()
   form.append('cobol_file', cobolFile)
   form.append('input_file', inputFile)
-  if (createdBy) form.append('created_by', createdBy)
   return request('/api/v1/jobs', jobCreatedSchema, { method: 'POST', body: form })
 }
 
-// Without a name: every run.
-export function getRuns(createdBy?: string): Promise<JobList> {
-  const query = createdBy === undefined ? '' : `?created_by=${encodeURIComponent(createdBy)}`
-  return request(`/api/v1/jobs${query}`, jobListSchema)
+// Every run for an admin, their own for a developer.
+export function getRuns(): Promise<JobList> {
+  return request('/api/v1/jobs', jobListSchema)
+}
+
+export function getActivity(): Promise<ActivityList> {
+  return request('/api/v1/activity', activityListSchema)
 }
 
 export function getJob(jobId: string): Promise<Job> {
@@ -100,12 +114,11 @@ export function reviewJob(
   jobId: string,
   decision: 'accept' | 'edit' | 'reject',
   editedCode?: string,
-  decidedBy?: string,
 ): Promise<Job> {
   return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/review`, jobSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ decision, edited_code: editedCode, decided_by: decidedBy }),
+    body: JSON.stringify({ decision, edited_code: editedCode }),
   })
 }
 

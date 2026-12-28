@@ -9,6 +9,8 @@ export const apiErrorSchema = z.object({
       'GEMINI_UNAVAILABLE',
       'TIMEOUT',
       'NOT_FOUND',
+      'NOT_SIGNED_IN',
+      'FORBIDDEN',
       'INTERNAL_ERROR',
     ]),
     message: z.string(),
@@ -217,7 +219,7 @@ export const jobSummarySchema = z.object({
   matched: z.number().int().optional(),
   generated_passed: z.boolean().optional(),
   attempts: z.number().int(),
-  cost_usd: z.string(),
+  cost_usd: z.string().optional(),
   review_state: z.enum(['pending', 'accepted', 'edited', 'rejected']),
   decided_by: z.string().optional(),
   decided_at: z.string().optional(),
@@ -225,6 +227,16 @@ export const jobSummarySchema = z.object({
 })
 
 export const jobListSchema = z.object({ jobs: z.array(jobSummarySchema) })
+
+export const activitySchema = z.object({
+  at: z.string(),
+  person: z.string().optional(),
+  action: z.enum(['started', 'finished', 'failed', 'accepted', 'accepted_with_edits', 'rejected']),
+  job_id: z.string(),
+  program: z.string(),
+})
+
+export const activityListSchema = z.object({ activity: z.array(activitySchema) })
 
 export const jobCreatedSchema = z.object({
   job_id: z.string(),
@@ -272,6 +284,8 @@ export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>
 export type JobSummary = z.infer<typeof jobSummarySchema>
 export type JobList = z.infer<typeof jobListSchema>
+export type Activity = z.infer<typeof activitySchema>
+export type ActivityList = z.infer<typeof activityListSchema>
 export type JobCreated = z.infer<typeof jobCreatedSchema>
 export type Health = z.infer<typeof healthSchema>
 export type EvalRow = z.infer<typeof evalRowSchema>

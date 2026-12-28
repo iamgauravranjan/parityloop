@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -19,9 +19,11 @@ from .ai.interface import AIError
 from .cache import NoModernizer
 from .cobol_source import check_records_fit, read_input_file
 from .config import BACKEND_DIR, settings
+from .db import database_path
 from .errors import ApiError
 from .evaluation import load_latest
 from .models import (
+    ActivityList,
     Evaluation,
     Health,
     Job,
@@ -34,6 +36,7 @@ from .models import (
     SourceFiles,
 )
 from .parity import compare
+from .people import SignedIn
 from .pipeline import run_job
 from .report import build_report, render_html
 from .runners.python import run_python
@@ -48,10 +51,10 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=os.environ.get('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','),
     allow_methods=['GET', 'POST'],
-    allow_headers=['Content-Type'],
+    allow_headers=['Content-Type', 'X-User-Name', 'X-User-Role'],
 )
 
-store = JobStore(settings.work_dir / 'jobs.json')
+store = JobStore(database_path(settings.work_dir))
 workers = ThreadPoolExecutor(max_workers=settings.max_active_jobs)
 
 
@@ -81,9 +84,7 @@ def dump(job: Job) -> dict:
 
 @app.post('/api/v1/jobs', status_code=202, response_model=JobCreated)
 async def create_job(
-    cobol_file: UploadFile = File(...),
-    input_file: UploadFile = File(...),
-    created_by: str = Form('', max_length=40),
+    person: SignedIn, cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)
 ) -> JobCreated:
     cobol_bytes, input_bytes = await cobol_file.read(), await input_file.read()
     source = check_cobol(cobol_file.filename or '', cobol_bytes, settings.max_upload_bytes)
@@ -101,25 +102,40 @@ async def create_job(
         input_name=input_file.filename or 'input.txt',
         input_sha256=hashlib.sha256(input_bytes).hexdigest(),
     )
-    job = store.create(source, names, created_by.strip() or None)
+    job = store.create(source, names, person.name)
     workers.submit(run_job, job.job_id, records, store, modernizer, settings)
     return JobCreated(job_id=job.job_id, status=job.status)
 
 
 @app.get('/api/v1/jobs', response_model=JobList, response_model_exclude_none=True)
-def list_jobs(created_by: str | None = None) -> JobList:
-    """Names are not checked against a password, so this filter organises runs; it does not protect them."""
-    return JobList(jobs=store.summaries(created_by.strip() if created_by is not None else None))
+def list_jobs(person: SignedIn) -> JobList:
+    """Every run for an admin; a developer gets their own, without cost."""
+    if person.is_admin:
+        return JobList(jobs=store.summaries())
+    return JobList(jobs=[run.model_copy(update={'cost_usd': None}) for run in store.summaries(person.name)])
+
+
+@app.get('/api/v1/activity', response_model=ActivityList, response_model_exclude_none=True)
+def get_activity(person: SignedIn) -> ActivityList:
+    if not person.is_admin:
+        raise ApiError('FORBIDDEN', 'Only an admin can see the activity history.')
+    return ActivityList(activity=store.activity())
+
+
+def open_job(job_id: str, person: SignedIn) -> Job:
+    job = store.get(job_id)  # NOT_FOUND for an unknown job
+    person.check_can_open(job)
+    return job
 
 
 @app.get('/api/v1/jobs/{job_id}')
-async def get_job(job_id: str) -> JSONResponse:
-    return JSONResponse(dump(store.get(job_id)))
+def get_job(job_id: str, person: SignedIn) -> JSONResponse:
+    return JSONResponse(dump(open_job(job_id, person)))
 
 
 @app.get('/api/v1/jobs/{job_id}/outputs', response_model=RunOutputs)
-def get_outputs(job_id: str) -> RunOutputs:
-    store.get(job_id)  # NOT_FOUND for an unknown job
+def get_outputs(job_id: str, person: SignedIn) -> RunOutputs:
+    open_job(job_id, person)
     outputs = run_files(job_id, settings).outputs()
     if outputs is None:
         raise ApiError('NOT_FOUND', 'No program outputs are saved for this run. Start a new run to see them.')
@@ -127,16 +143,16 @@ def get_outputs(job_id: str) -> RunOutputs:
 
 
 @app.get('/api/v1/jobs/{job_id}/logic', response_model=LogicReport)
-def get_logic(job_id: str) -> LogicReport:
-    store.get(job_id)
+def get_logic(job_id: str, person: SignedIn) -> LogicReport:
+    open_job(job_id, person)
     report = run_files(job_id, settings).logic()
     if report is None:
         raise ApiError('NOT_FOUND', 'Branch coverage was not measured for this run. Start a new run to see it.')
     return report
 
 
-def _report(job_id: str) -> dict:
-    job = store.get(job_id)
+def _report(job_id: str, person: SignedIn) -> dict:
+    job = open_job(job_id, person)
     if job.status != 'done':
         raise ApiError('INVALID_INPUT', 'The report is ready when the run is done.')
     files = run_files(job_id, settings)
@@ -144,14 +160,14 @@ def _report(job_id: str) -> dict:
 
 
 @app.get('/api/v1/jobs/{job_id}/report.json')
-def get_report_json(job_id: str) -> JSONResponse:
+def get_report_json(job_id: str, person: SignedIn) -> JSONResponse:
     headers = {'Content-Disposition': f'attachment; filename="parityloop-{job_id}.json"'}
-    return JSONResponse(_report(job_id), headers=headers)
+    return JSONResponse(_report(job_id, person), headers=headers)
 
 
 @app.get('/api/v1/jobs/{job_id}/report.html')
-def get_report_html(job_id: str) -> HTMLResponse:
-    return HTMLResponse(render_html(_report(job_id)))
+def get_report_html(job_id: str, person: SignedIn) -> HTMLResponse:
+    return HTMLResponse(render_html(_report(job_id, person)))
 
 
 def check_edit(job_id: str, code: str) -> None:
@@ -161,6 +177,7 @@ def check_edit(job_id: str, code: str) -> None:
         raise ApiError(
             'INVALID_INPUT', 'The test inputs for this run are no longer on the server, so edits cannot be checked.'
         )
+    files.restore_files()
     records = files.records()
     run = run_python(code, files.input_path, settings)
     result = compare(records, files.expected(), run.lines, run.error)
@@ -184,8 +201,8 @@ def check_edit(job_id: str, code: str) -> None:
 
 
 @app.post('/api/v1/jobs/{job_id}/review')
-def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
-    job = store.get(job_id)
+def review_job(job_id: str, body: ReviewRequest, person: SignedIn) -> JSONResponse:
+    job = open_job(job_id, person)
     if job.status != 'done':
         raise ApiError('INVALID_INPUT', 'Only a finished run can be reviewed.')
     if body.decision == 'edit':
@@ -199,7 +216,7 @@ def review_job(job_id: str, body: ReviewRequest) -> JSONResponse:
             state=states[body.decision],  # type: ignore[arg-type]
             edited_code=body.edited_code if body.decision == 'edit' else None,
             decided_at=datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
-            decided_by=(body.decided_by or '').strip() or None,
+            decided_by=person.name,
         )
 
     return JSONResponse(dump(store.update(job_id, decide)))

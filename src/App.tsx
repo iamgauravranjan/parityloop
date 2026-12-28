@@ -5,6 +5,7 @@ import TrapsPage from './pages/traps/TrapsPage'
 import UploadPage from './pages/upload/UploadPage'
 import LoginPage from './pages/login/LoginPage'
 import RunsPage from './pages/runs/RunsPage'
+import ActivityPage from './pages/activity/ActivityPage'
 import RunPage from './pages/run/RunPage'
 import CodePage from './pages/code/CodePage'
 import LogicPage from './pages/logic/LogicPage'
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/jobs/:jobId/parity" element={<ParityPage />} />
             <Route path="/jobs/:jobId/attempts" element={<AttemptsPage />} />
             <Route path="/runs" element={<RunsPage />} />
+            <Route path="/activity" element={<ActivityPage />} />
             <Route path="/compare" element={<ComparePage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>

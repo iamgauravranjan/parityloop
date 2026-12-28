@@ -1,5 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useJob } from '../../api/hooks'
+import { useSession } from '../../auth/session'
 import type { Attempt } from '../../api/schemas'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
@@ -26,6 +27,7 @@ function AttemptResult({ status }: { status: Attempt['status'] }) {
 }
 
 export default function AttemptsPage() {
+  const admin = useSession()?.role === 'admin'
   const { jobId } = useParams()
   const job = useJob(jobId)
   const runLink = `/jobs/${encodeURIComponent(jobId ?? '')}`
@@ -91,7 +93,7 @@ export default function AttemptsPage() {
             />
             <StatTile icon="hash" label="Tokens" value={totalTokens.toLocaleString()} hint="Across all attempts" />
             <StatTile icon="clock" label="Time" value={`${totalSeconds.toFixed(1)} s`} hint="Gemini plus both runs" />
-            <StatTile icon="coin" label="Cost" value={`$${totalCost}`} hint="Gemini API, USD" />
+            {admin ? <StatTile icon="coin" label="Cost" value={`$${totalCost}`} hint="Gemini API, USD" /> : null}
           </div>
 
           <section className="space-y-4">
@@ -121,7 +123,7 @@ export default function AttemptsPage() {
                         <span className="ml-auto flex flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums text-neutral-600">
                           <span>{attempt.tokens.toLocaleString()} tokens</span>
                           <span>{attempt.seconds.toFixed(1)} s</span>
-                          <span>${attempt.cost_usd}</span>
+                          {admin ? <span>${attempt.cost_usd}</span> : null}
                         </span>
                       </div>
                       {attempt.python_code ? (
@@ -152,7 +154,7 @@ export default function AttemptsPage() {
                     <th className="px-5 py-3 font-semibold">Result</th>
                     <th className="px-5 py-3 text-right font-semibold">Tokens</th>
                     <th className="px-5 py-3 text-right font-semibold">Seconds</th>
-                    <th className="px-5 py-3 text-right font-semibold">Cost (USD)</th>
+                    {admin ? <th className="px-5 py-3 text-right font-semibold">Cost (USD)</th> : null}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-neutral-100">
@@ -162,7 +164,7 @@ export default function AttemptsPage() {
                       <td className="px-5 py-3"><AttemptResult status={attempt.status} /></td>
                       <td className="px-5 py-3 text-right tabular-nums">{attempt.tokens.toLocaleString()}</td>
                       <td className="px-5 py-3 text-right tabular-nums">{attempt.seconds.toFixed(1)}</td>
-                      <td className="px-5 py-3 text-right tabular-nums">{attempt.cost_usd}</td>
+                      {admin ? <td className="px-5 py-3 text-right tabular-nums">{attempt.cost_usd}</td> : null}
                     </tr>
                   ))}
                 </tbody>
@@ -171,7 +173,7 @@ export default function AttemptsPage() {
                     <td className="px-5 py-3" colSpan={2}>Total</td>
                     <td className="px-5 py-3 text-right tabular-nums">{totalTokens.toLocaleString()}</td>
                     <td className="px-5 py-3 text-right tabular-nums">{totalSeconds.toFixed(1)}</td>
-                    <td className="px-5 py-3 text-right tabular-nums">{totalCost}</td>
+                    {admin ? <td className="px-5 py-3 text-right tabular-nums">{totalCost}</td> : null}
                   </tr>
                 </tfoot>
               </table>

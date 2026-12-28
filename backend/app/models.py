@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 JobStatus = Literal['queued', 'running', 'done', 'failed']
 
@@ -211,7 +211,6 @@ class Review(BaseModel):
 class ReviewRequest(BaseModel):
     decision: Literal['accept', 'edit', 'reject']
     edited_code: str | None = None
-    decided_by: str | None = Field(default=None, max_length=40)
 
 
 class Job(BaseModel):
@@ -248,7 +247,7 @@ class JobSummary(BaseModel):
     matched: int | None = None
     generated_passed: bool | None = None  # the generated branch and boundary tests
     attempts: int = 0
-    cost_usd: str = '0'  # Python and Java attempts together
+    cost_usd: str | None = None  # Python and Java attempts together; admins only
     review_state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
     decided_by: str | None = None
     decided_at: str | None = None
@@ -257,6 +256,18 @@ class JobSummary(BaseModel):
 
 class JobList(BaseModel):
     jobs: list[JobSummary]
+
+
+class Activity(BaseModel):
+    at: str
+    person: str | None = None
+    action: Literal['started', 'finished', 'failed', 'accepted', 'accepted_with_edits', 'rejected']
+    job_id: str
+    program: str
+
+
+class ActivityList(BaseModel):
+    activity: list[Activity]
 
 
 class JobCreated(BaseModel):

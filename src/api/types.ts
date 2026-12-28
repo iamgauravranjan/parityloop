@@ -11,13 +11,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List runs, newest first, without code or records */
+        /**
+         * List runs, newest first, without code or records
+         * @description Every run for an admin. A developer gets their own runs, without cost.
+         */
         get: {
             parameters: {
-                query?: {
-                    /** @description Only this person's runs. Names are typed at sign-in and not verified, so this is a filter, not access control. */
-                    created_by?: string;
-                };
+                query?: never;
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -51,8 +51,6 @@ export interface paths {
                         cobol_file: string;
                         /** Format: binary */
                         input_file: string;
-                        /** @description Name typed at sign-in; not verified */
-                        created_by?: string;
                     };
                 };
             };
@@ -318,6 +316,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Who started, finished and decided on runs, newest first (admins only) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The latest 200 entries */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ActivityList"];
+                    };
+                };
+                403: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/latest": {
         parameters: {
             query?: never;
@@ -397,7 +432,7 @@ export interface components {
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "INVALID_INPUT" | "COMPILE_ERROR" | "GEMINI_RATE_LIMIT" | "GEMINI_UNAVAILABLE" | "TIMEOUT" | "NOT_FOUND" | "INTERNAL_ERROR";
+                code: "INVALID_INPUT" | "COMPILE_ERROR" | "GEMINI_RATE_LIMIT" | "GEMINI_UNAVAILABLE" | "TIMEOUT" | "NOT_FOUND" | "NOT_SIGNED_IN" | "FORBIDDEN" | "INTERNAL_ERROR";
                 message: string;
                 retryable: boolean;
             };
@@ -617,10 +652,21 @@ export interface components {
             /** @enum {string} */
             decision: "accept" | "edit" | "reject";
             edited_code?: string;
-            decided_by?: string;
         };
         JobList: {
             jobs: components["schemas"]["JobSummary"][];
+        };
+        ActivityList: {
+            activity: components["schemas"]["Activity"][];
+        };
+        Activity: {
+            /** Format: date-time */
+            at: string;
+            person?: string;
+            /** @enum {string} */
+            action: "started" | "finished" | "failed" | "accepted" | "accepted_with_edits" | "rejected";
+            job_id: string;
+            program: string;
         };
         JobSummary: {
             job_id: string;
@@ -636,8 +682,8 @@ export interface components {
             /** @description Whether every generated branch and boundary test matched */
             generated_passed?: boolean;
             attempts: number;
-            /** @description Python and Java attempts together */
-            cost_usd: string;
+            /** @description Python and Java attempts together; sent to admins only */
+            cost_usd?: string;
             /** @enum {string} */
             review_state: "pending" | "accepted" | "edited" | "rejected";
             decided_by?: string;
