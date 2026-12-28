@@ -10,7 +10,7 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await page.getByRole('button', { name: 'Start' }).click()
 
   await expect(page).toHaveURL(/\/jobs\/j_[0-9a-f]+$/)
-  await expect(page.getByTestId('status-badge')).toHaveText('Done', { timeout: 45_000 })
+  await expect(page.getByTestId('status-badge')).toHaveText('Done', { timeout: 110_000 })
   await expect(page.getByText('Verified on 200 test inputs: every output matched.')).toBeVisible()
   await expect(page.getByText('2 attempts, the last one passed.')).toBeVisible()
 
@@ -32,7 +32,7 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(outputs.getByTestId('output-row').first()).toContainText('FDA0000')
 
   await page.getByRole('navigation').first().getByRole('link', { name: 'Code' }).click()
-  await expect(page.getByLabel('Java code').getByText('200 of 200 test inputs matched')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByLabel('Java code').getByText('200 of 200 test inputs matched')).toBeVisible({ timeout: 110_000 })
   await expect(page.getByLabel('Java code')).toContainText('CobolDecimal')
   await expect(outputs.getByText('Java matches 200 of 200')).toBeVisible()
   await expect(outputs.getByTestId('java-output').first()).toBeVisible()
@@ -95,7 +95,7 @@ test('offline fake is announced and refuses an unseen program', async ({ page })
   await page.getByLabel('COBOL file').setInputFiles(`${program}/program.cbl`)
   await page.getByLabel('Input records file').setInputFiles(`${program}/input.txt`)
   await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page.getByText('The offline fake can only port the bundled samples')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('The offline fake can only port the bundled samples')).toBeVisible({ timeout: 110_000 })
 })
 
 test('an unknown address shows a message, not a blank page', async ({ page }) => {

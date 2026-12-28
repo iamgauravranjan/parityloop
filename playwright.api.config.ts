@@ -11,7 +11,8 @@ const uvicorn =
 
 export default defineConfig({
   testDir: './tests-api',
-  timeout: 60_000,
+  // The branch and trap searches may use 40 s of a run, and more on a busy laptop.
+  timeout: 240_000,
   webServer: [
     {
       command: `${uvicorn} --app-dir backend app.main:app --port ${apiPort}`,

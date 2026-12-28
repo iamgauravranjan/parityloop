@@ -177,7 +177,7 @@ class MoneyImpact(BaseModel):
     records: int
     wrong_records: int
     total: str  # each wrong record counted once, with its largest difference
-    largest: WorstRecord | None
+    largest: WorstRecord | None = None
     fields: list[FieldImpact]
     unreadable_records: int  # wrong records with no money amount to compare, such as after a crash
 

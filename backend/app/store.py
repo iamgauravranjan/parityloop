@@ -6,6 +6,7 @@ import json
 import logging
 import os
 import secrets
+import shutil
 import threading
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -38,10 +39,20 @@ class JobStore:
             return
         try:
             raw = json.loads(path.read_text(encoding='utf-8'))
-            jobs = [Job.model_validate(item) for item in raw]
+            if not isinstance(raw, list):
+                raise ValueError('not a list of jobs')
         except (OSError, ValueError) as exc:
             log.warning('Could not read %s, starting with no jobs: %s', path, exc)
+            self._keep_copy(path)
             return
+        jobs = []
+        for item in raw:
+            try:
+                jobs.append(Job.model_validate(item))
+            except ValueError as exc:  # one bad job must not hide the others
+                log.warning('Skipped a saved job that could not be read: %s', exc)
+        if len(jobs) < len(raw):
+            self._keep_copy(path)
         for job in jobs:
             if job.status in ('queued', 'running'):
                 job.status = 'failed'
@@ -52,13 +63,21 @@ class JobStore:
             self._jobs[job.job_id] = job
         self._save()
 
+    @staticmethod
+    def _keep_copy(path: Path) -> None:
+        """The next save replaces the file, so what could not be read is kept beside it."""
+        try:
+            shutil.copyfile(path, path.with_suffix('.unreadable.json'))
+        except OSError as exc:
+            log.warning('Could not copy %s: %s', path, exc)
+
     def _save(self) -> None:
         """Writes all jobs atomically. Call with the lock held."""
         if self._path is None:
             return
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self._path.with_suffix('.tmp')
-        data = [job.model_dump(exclude_none=True) for job in self._jobs.values()]
+        data = [job.model_dump() for job in self._jobs.values()]
         tmp.write_text(json.dumps(data), encoding='utf-8')
         os.replace(tmp, self._path)
 

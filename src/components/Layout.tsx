@@ -50,7 +50,7 @@ export default function Layout() {
         </Link>
 
         {/* A column beside the page; on phones a row that scrolls sideways. */}
-        <nav aria-label="Main" className="mt-4 flex gap-1 overflow-x-auto pb-2 md:mt-8 md:flex-col md:overflow-visible">
+        <nav aria-label="Main" className="mt-4 flex gap-1 overflow-x-auto pb-2 [scrollbar-color:#525252_transparent] [scrollbar-width:thin] md:mt-8 md:flex-col md:overflow-visible">
           <NavItem to="/" end label="Upload" icon="upload" />
           <NavItem to="/compare" label="Compare" icon="chart" />
           {jobBase ? (
