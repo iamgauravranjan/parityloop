@@ -19,5 +19,24 @@
     { "n": 1, "status": "failed", "tokens": 1790, "seconds": 4.0, "cost_usd": "0.0030", "python_code": "def interest(balance, rate):\n    return round(float(balance) * float(rate) / 12, 2)" },
     { "n": 2, "status": "passed", "tokens": 2380, "seconds": 5.3, "cost_usd": "0.0040", "python_code": "from cobol_decimal import D, compute\n\ndef interest(balance, rate):\n    return compute(D(balance) * D(rate) / 12, places=2, rounded=True)" }
   ],
+  "java": {
+    "status": "passed",
+    "java_code": "import java.math.BigDecimal;\n\npublic class Ported {\n    static BigDecimal interest(BigDecimal balance, BigDecimal rate) {\n        return CobolDecimal.compute(\n            balance.multiply(rate).divide(CobolDecimal.D(12), CobolDecimal.INTERMEDIATE_CONTEXT), 2, true);\n    }\n}",
+    "parity": {
+      "records": 500,
+      "matched": 500,
+      "failures": []
+    },
+    "attempts": [
+      {
+        "n": 1,
+        "status": "passed",
+        "tokens": 1640,
+        "seconds": 5.1,
+        "cost_usd": "0.0028",
+        "java_code": "import java.math.BigDecimal;\n\npublic class Ported {\n    static BigDecimal interest(BigDecimal balance, BigDecimal rate) {\n        return CobolDecimal.compute(\n            balance.multiply(rate).divide(CobolDecimal.D(12), CobolDecimal.INTERMEDIATE_CONTEXT), 2, true);\n    }\n}"
+      }
+    ]
+  },
   "review": { "state": "pending", "edited_code": null }
 }

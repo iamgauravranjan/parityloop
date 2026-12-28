@@ -10,14 +10,14 @@ import { filterOutputs, splitLine } from './filterOutputs'
 
 const PAGE_SIZE = 50
 
-export default function OutputsPanel({ jobId }: { jobId: string }) {
-  const outputs = useOutputs(jobId)
+export default function OutputsPanel({ jobId, javaStatus }: { jobId: string; javaStatus?: string }) {
+  const outputs = useOutputs(jobId, javaStatus)
   return (
     <section aria-label="Program outputs" className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Program outputs</h2>
         <p className="mt-1 text-sm text-slate-500">
-          What each program printed for every input record. The Python column is the final attempt. Numbers are compared by
+          What each program printed for every input record. Python and Java show the final attempt. Numbers are compared by
           value, so 0004.17 equals 4.17.
         </p>
       </div>
@@ -32,7 +32,7 @@ export default function OutputsPanel({ jobId }: { jobId: string }) {
   )
 }
 
-function OutputLine({ line, diffFields, side }: { line: string | null; diffFields: string[]; side: 'cobol' | 'python' }) {
+function OutputLine({ line, diffFields, side }: { line: string | null; diffFields: string[]; side: 'cobol' | 'port' }) {
   if (line === null) return <span className="font-sans italic text-rose-700">no output</span>
   return splitLine(line, diffFields).map((part, index) => (
     <span key={index}>
@@ -53,6 +53,19 @@ function OutputLine({ line, diffFields, side }: { line: string | null; diffField
   ))
 }
 
+function MatchLabel({ match, label }: { match: boolean; label: string }) {
+  return (
+    <span
+      className={cx('flex items-center gap-1.5 self-start font-sans font-semibold', match ? 'text-emerald-700' : 'text-rose-700')}
+    >
+      {label}
+      <span role="img" aria-label={match ? 'matches COBOL' : 'differs from COBOL'}>
+        <Icon name={match ? 'check' : 'x'} className="h-3.5 w-3.5" strokeWidth={3} />
+      </span>
+    </span>
+  )
+}
+
 function OutputsTable({ outputs }: { outputs: RunOutputs }) {
   const [search, setSearch] = useState('')
   const [onlyMismatches, setOnlyMismatches] = useState(false)
@@ -61,15 +74,22 @@ function OutputsTable({ outputs }: { outputs: RunOutputs }) {
   const rows = filterOutputs(outputs.rows, search, onlyMismatches)
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const visible = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
-  const mismatched = outputs.records - outputs.matched
+  const hasJava = typeof outputs.java_matched === 'number'
+  const allAgree = outputs.matched === outputs.records && (!hasJava || outputs.java_matched === outputs.records)
 
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-slate-200 px-5 py-4">
         <div className="flex flex-wrap gap-2">
           <Pill>{outputs.records} records</Pill>
-          <Pill tone="emerald">{outputs.matched} match</Pill>
-          <Pill tone={mismatched > 0 ? 'rose' : 'slate'}>{mismatched} differ</Pill>
+          <Pill tone={outputs.matched === outputs.records ? 'emerald' : 'rose'}>
+            Python matches {outputs.matched} of {outputs.records}
+          </Pill>
+          {hasJava ? (
+            <Pill tone={outputs.java_matched === outputs.records ? 'emerald' : 'rose'}>
+              Java matches {outputs.java_matched} of {outputs.records}
+            </Pill>
+          ) : null}
         </div>
         <label className="ml-auto flex items-center gap-2 text-sm font-medium text-slate-700">
           <input
@@ -102,9 +122,15 @@ function OutputsTable({ outputs }: { outputs: RunOutputs }) {
         </p>
       ) : null}
 
+      {outputs.java_error ? (
+        <p role="alert" className="border-b border-rose-200 bg-rose-50 px-5 py-3 text-sm text-rose-800">
+          The final Java did not finish, so it has no output: <code>{outputs.java_error}</code>
+        </p>
+      ) : null}
+
       {rows.length === 0 ? (
         <p className="px-5 py-8 text-center text-sm text-slate-500">
-          {onlyMismatches && mismatched === 0 ? 'No mismatches: both programs agree on every record.' : 'No records match this filter.'}
+          {onlyMismatches && allAgree ? 'No mismatches: every program agrees on every record.' : 'No records match this filter.'}
         </p>
       ) : (
         <div className="overflow-x-auto">
@@ -112,31 +138,38 @@ function OutputsTable({ outputs }: { outputs: RunOutputs }) {
             <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Record</th>
-                <th className="px-5 py-3 font-semibold">Input</th>
-                <th className="px-5 py-3 font-semibold">COBOL output</th>
-                <th className="px-5 py-3 font-semibold">Python output</th>
-                <th className="px-5 py-3 font-semibold">Match</th>
+                <th className="px-5 py-3 font-semibold">{hasJava ? 'Input, then COBOL, Python and Java output' : 'Input, then COBOL and Python output'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-mono text-xs">
               {visible.map((row) => (
-                <tr key={row.record} data-testid="output-row" className={cx('align-top', !row.match && 'bg-rose-50/40')}>
+                <tr key={row.record} data-testid="output-row" className={cx('align-top', (!row.match || row.java_match === false) && 'bg-rose-50/40')}>
                   <td className="px-5 py-3 text-slate-500">#{row.record}</td>
-                  <td className="whitespace-pre px-5 py-3 text-slate-600">{row.input}</td>
-                  <td className="min-w-64 whitespace-pre-wrap px-5 py-3">
-                    <OutputLine line={row.cobol} diffFields={row.diff_fields} side="cobol" />
-                  </td>
-                  <td className="min-w-64 whitespace-pre-wrap px-5 py-3">
-                    <OutputLine line={row.python} diffFields={row.diff_fields} side="python" />
-                  </td>
                   <td className="px-5 py-3">
-                    <span
-                      role="img"
-                      aria-label={row.match ? 'Match' : 'Differs'}
-                      className={row.match ? 'text-emerald-600' : 'text-rose-600'}
-                    >
-                      <Icon name={row.match ? 'check' : 'x'} className="h-4 w-4" strokeWidth={3} />
-                    </span>
+                    <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
+                      <span className="font-sans font-semibold text-slate-500">Input</span>
+                      <span className="whitespace-pre-wrap break-all text-slate-500">{row.input}</span>
+                      <span className="font-sans font-semibold text-slate-500">COBOL</span>
+                      <span className="whitespace-pre-wrap" data-testid="cobol-output">
+                        <OutputLine
+                          line={row.cobol}
+                          diffFields={[...row.diff_fields, ...(row.java_diff_fields ?? [])]}
+                          side="cobol"
+                        />
+                      </span>
+                      <MatchLabel match={row.match} label="Python" />
+                      <span className="whitespace-pre-wrap" data-testid="python-output">
+                        <OutputLine line={row.python} diffFields={row.diff_fields} side="port" />
+                      </span>
+                      {hasJava ? (
+                        <>
+                          <MatchLabel match={row.java_match === true} label="Java" />
+                          <span className="whitespace-pre-wrap" data-testid="java-output">
+                            <OutputLine line={row.java ?? null} diffFields={row.java_diff_fields ?? []} side="port" />
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}

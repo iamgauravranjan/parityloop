@@ -183,6 +183,7 @@ function Stats({ job }: { job: Job }) {
 }
 
 const resultLinks: Array<{ to: string; title: string; text: string; icon: IconName }> = [
+  { to: 'code', title: 'Code and outputs', text: 'The COBOL, its Python and Java versions, and what each one printed.', icon: 'code' },
   { to: 'review', title: 'Review', text: 'Rules, traps and side-by-side code. Accept, edit or reject.', icon: 'user' },
   { to: 'parity', title: 'Parity', text: 'Field-by-field comparison and any mismatching records.', icon: 'scale' },
   { to: 'attempts', title: 'Attempts', text: 'The repair loop: every attempt, its cost and its code.', icon: 'repair' },
@@ -258,7 +259,7 @@ export default function RunPage() {
         <>
           <Verdict job={data} />
           <Stats job={data} />
-          <nav className="grid gap-4 md:grid-cols-3" aria-label="Run results">
+          <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Run results">
             {resultLinks.map((link) => (
               <Link
                 key={link.to}

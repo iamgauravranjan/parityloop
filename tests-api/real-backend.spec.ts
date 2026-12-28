@@ -24,6 +24,12 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(outputs.getByTestId('output-row')).toHaveCount(50)
   await expect(outputs.getByTestId('output-row').first()).toContainText('FDA0000')
 
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Code' }).click()
+  await expect(page.getByLabel('Java code').getByText('200 of 200 test inputs matched')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByLabel('Java code')).toContainText('CobolDecimal')
+  await expect(outputs.getByText('Java matches 200 of 200')).toBeVisible()
+  await expect(outputs.getByTestId('java-output').first()).toBeVisible()
+
   await page.getByRole('navigation').first().getByRole('link', { name: 'Review' }).click()
   const decision = page.getByTestId('review-state')
   await expect(decision).toHaveText('No decision yet.')

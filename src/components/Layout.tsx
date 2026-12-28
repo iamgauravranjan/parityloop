@@ -19,7 +19,7 @@ export default function Layout() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-6 px-6">
+        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-6 py-2">
           <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Home">
             <Logo />
             <span className="text-lg font-bold tracking-tight text-white">
@@ -27,23 +27,26 @@ export default function Layout() {
             </span>
           </Link>
 
-          <nav className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
+          <nav className="order-last flex w-full min-w-0 flex-wrap items-center gap-1 lg:order-none lg:w-auto lg:flex-1">
             <NavLink to="/" end className={navClass}>Upload</NavLink>
             {jobBase ? (
               <>
-                <span className="mx-2 hidden h-5 w-px bg-white/15 sm:block" aria-hidden="true" />
+                <span className="mx-2 hidden h-5 w-px bg-white/15 lg:block" aria-hidden="true" />
                 <span className="hidden font-mono text-xs text-slate-400 lg:block">{jobId}</span>
                 <NavLink to={jobBase} end className={navClass}>Overview</NavLink>
+                <NavLink to={`${jobBase}/code`} className={navClass}>Code</NavLink>
                 <NavLink to={`${jobBase}/review`} className={navClass}>Review</NavLink>
                 <NavLink to={`${jobBase}/parity`} className={navClass}>Parity</NavLink>
                 <NavLink to={`${jobBase}/attempts`} className={navClass}>Attempts</NavLink>
-                <span className="mx-2 hidden h-5 w-px bg-white/15 sm:block" aria-hidden="true" />
+                <span className="mx-2 hidden h-5 w-px bg-white/15 lg:block" aria-hidden="true" />
               </>
             ) : null}
             <NavLink to="/compare" className={navClass}>Compare</NavLink>
           </nav>
 
-          <AiBadge />
+          <div className="ml-auto">
+            <AiBadge />
+          </div>
         </div>
       </header>
       <AiBanner />

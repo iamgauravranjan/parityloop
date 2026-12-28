@@ -53,12 +53,17 @@ export const recordOutputSchema = z.object({
   python: z.string().nullable(),
   match: z.boolean(),
   diff_fields: z.array(z.string()),
+  java: z.string().nullable().optional(),
+  java_match: z.boolean().nullable().optional(),
+  java_diff_fields: z.array(z.string()).nullable().optional(),
 })
 
 export const runOutputsSchema = z.object({
   records: z.number().int(),
   matched: z.number().int(),
   python_error: z.string().nullable(),
+  java_matched: z.number().int().nullable().optional(),
+  java_error: z.string().nullable().optional(),
   rows: z.array(recordOutputSchema),
 })
 
@@ -69,6 +74,15 @@ export const attemptSchema = z.object({
   seconds: z.number(),
   cost_usd: z.string(),
   python_code: z.string().optional(),
+  java_code: z.string().optional(),
+})
+
+export const javaPortSchema = z.object({
+  status: z.enum(['running', 'passed', 'failed', 'error']),
+  java_code: z.string().optional(),
+  parity: paritySchema.optional(),
+  attempts: z.array(attemptSchema).optional(),
+  error: apiErrorSchema.optional(),
 })
 
 export const reviewSchema = z.object({
@@ -87,6 +101,7 @@ export const jobSchema = z.object({
   traps: z.array(trapSchema).optional(),
   parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
+  java: javaPortSchema.optional(),
   review: reviewSchema.optional(),
   error: apiErrorSchema.optional(),
 })
@@ -125,6 +140,7 @@ export type Parity = z.infer<typeof paritySchema>
 export type RecordOutput = z.infer<typeof recordOutputSchema>
 export type RunOutputs = z.infer<typeof runOutputsSchema>
 export type Attempt = z.infer<typeof attemptSchema>
+export type JavaPort = z.infer<typeof javaPortSchema>
 export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>
 export type JobCreated = z.infer<typeof jobCreatedSchema>

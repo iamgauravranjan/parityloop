@@ -109,7 +109,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Input record, COBOL output and Python output, side by side */
+                /** @description Input record with the COBOL, Python and Java outputs, side by side */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -295,14 +295,24 @@ export interface components {
             cobol: string | null;
             /** @description Output line */
             python: string | null;
+            /** @description COBOL and Python agree */
             match: boolean;
             diff_fields: string[];
+            /** @description Output line */
+            java?: string | null;
+            /** @description COBOL and Java agree */
+            java_match?: boolean | null;
+            java_diff_fields?: string[] | null;
         };
         RunOutputs: {
             records: number;
             matched: number;
             /** @description Set when the final Python crashed or timed out */
             python_error: string | null;
+            /** @description Null until the Java port has run */
+            java_matched?: number | null;
+            /** @description Set when the final Java did not compile */
+            java_error?: string | null;
             rows: components["schemas"]["RecordOutput"][];
         };
         Attempt: {
@@ -313,6 +323,20 @@ export interface components {
             seconds: number;
             cost_usd: string;
             python_code?: string;
+            /** @description Set instead of python_code on Java attempts */
+            java_code?: string;
+        };
+        /** @description The same program ported to Java and checked against the same COBOL outputs. Runs after the Python port. */
+        JavaPort: {
+            /**
+             * @description running continues after the job itself is done; error means no result, see error
+             * @enum {string}
+             */
+            status: "running" | "passed" | "failed" | "error";
+            java_code?: string;
+            parity?: components["schemas"]["Parity"];
+            attempts?: components["schemas"]["Attempt"][];
+            error?: components["schemas"]["ApiError"];
         };
         Review: {
             /** @enum {string} */
@@ -336,6 +360,7 @@ export interface components {
             traps?: components["schemas"]["Trap"][];
             parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
+            java?: components["schemas"]["JavaPort"];
             review?: components["schemas"]["Review"];
             error?: components["schemas"]["ApiError"];
         };

@@ -10,16 +10,19 @@ export function useJob(jobId: string | undefined) {
     enabled: Boolean(jobId),
     refetchInterval: (query) => {
       if (query.state.status === 'error') return false
-      const status = query.state.data?.status
-      return status === 'queued' || status === 'running' ? 1000 : false
+      const job = query.state.data
+      // The Java port keeps running after the job itself is done.
+      const live = job?.status === 'queued' || job?.status === 'running' || job?.java?.status === 'running'
+      return live ? 1000 : false
     },
     retry: (failureCount, error) => error.retryable && failureCount < 2,
   })
 }
 
-export function useOutputs(jobId: string) {
+// Pass the Java status, so the outputs load again when the Java port finishes.
+export function useOutputs(jobId: string, javaStatus?: string) {
   return useQuery<RunOutputs, ApiRequestError>({
-    queryKey: ['outputs', jobId],
+    queryKey: ['outputs', jobId, javaStatus],
     queryFn: () => getOutputs(jobId),
     retry: (failureCount, error) => error.retryable && failureCount < 2,
   })

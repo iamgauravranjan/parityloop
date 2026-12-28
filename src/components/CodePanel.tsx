@@ -3,7 +3,7 @@ import Editor, { type OnMount, type BeforeMount } from '@monaco-editor/react'
 
 type CodePanelProps = {
   code: string
-  language: 'cobol' | 'python'
+  language: 'cobol' | 'python' | 'java'
   highlightLines?: number[]
   readOnly?: boolean
   height?: string

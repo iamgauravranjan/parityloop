@@ -41,3 +41,16 @@ test('review, parity, and comparison screens work', async ({ page }) => {
   await expect(page.getByRole('row', { name: /ParityLoop/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /ParityLoop/ })).toContainText('100.0%')
 })
+
+test('the Code page shows COBOL, Python and Java with their outputs', async ({ page }) => {
+  await page.goto('/jobs/j_repair_failed/code')
+  await expect(page.getByLabel('COBOL code')).toContainText('IDENTIFICATION')
+  await expect(page.getByLabel('Python code')).toContainText('def')
+  await expect(page.getByLabel('Java code')).toContainText('public class Ported')
+  const outputs = page.getByLabel('Program outputs')
+  for (const id of ['cobol-output', 'python-output', 'java-output']) {
+    await expect(outputs.getByTestId(id).first()).toBeVisible()
+  }
+  await expect(outputs.getByText('Python matches 497 of 500')).toBeVisible()
+  await expect(outputs.getByText('Java matches 500 of 500')).toBeVisible()
+})

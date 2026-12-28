@@ -38,7 +38,7 @@ function formatSize(bytes: number): string {
 const pipeline: Array<{ icon: IconName; title: string; text: string }> = [
   { icon: 'search', title: 'Analyze', text: 'Gemini extracts business rules and flags COBOL traps.' },
   { icon: 'code', title: 'Translate', text: 'Gemini writes Python with exact COBOL decimal semantics.' },
-  { icon: 'scale', title: 'Compare', text: 'GnuCOBOL and Python run every record; each field is compared exactly.' },
+  { icon: 'scale', title: 'Compare', text: 'COBOL, Python and Java run every record; each field is compared exactly.' },
   { icon: 'repair', title: 'Repair', text: 'Failures are shrunk to minimal cases and fed back until they match.' },
   { icon: 'user', title: 'Review', text: 'A human accepts, edits or rejects. Edits are re-verified.' },
 ]
@@ -199,7 +199,7 @@ export default function UploadPage() {
             Verified AI modernization of legacy code
           </span>
           <p className="mt-5 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-            Move COBOL to Python.{' '}
+            Move COBOL to Python and Java.{' '}
             <span className="bg-gradient-to-r from-indigo-300 via-violet-300 to-fuchsia-300 bg-clip-text text-transparent">
               Prove it on every record.
             </span>
@@ -229,8 +229,8 @@ export default function UploadPage() {
         <Card className="p-8">
           <h1 className="text-2xl font-bold tracking-tight">Upload a COBOL module</h1>
           <p className="mt-2 text-slate-600">
-            Choose the COBOL program and the input records to test it with. ParityLoop ports it to Python,
-            runs both on your test inputs and compares their outputs.
+            Choose the COBOL program and the input records to test it with. ParityLoop ports it to Python and Java,
+            runs all three on your test inputs and compares their outputs.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">

@@ -13,9 +13,9 @@ export function splitLine(line: string, diffFields: string[]): OutputPart[] {
 export function filterOutputs(rows: RecordOutput[], search: string, onlyMismatches: boolean): RecordOutput[] {
   const needle = search.trim().toLowerCase()
   return rows.filter((row) => {
-    if (onlyMismatches && row.match) return false
+    if (onlyMismatches && row.match && row.java_match !== false) return false
     if (needle === '') return true
     if (needle.startsWith('#')) return String(row.record) === needle.slice(1)
-    return [row.input, row.cobol, row.python].some((text) => text?.toLowerCase().includes(needle))
+    return [row.input, row.cobol, row.python, row.java].some((text) => text?.toLowerCase().includes(needle))
   })
 }

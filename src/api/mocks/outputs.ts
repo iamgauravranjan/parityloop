@@ -18,7 +18,10 @@ export function mockOutputs(parity: Parity): RunOutputs {
       python: line('got'),
       match: failures.length === 0,
       diff_fields: failures.map((f) => f.field),
+      java: line('expected'),
+      java_match: true,
+      java_diff_fields: [],
     }
   })
-  return { records: parity.records, matched: parity.matched, python_error: null, rows }
+  return { records: parity.records, matched: parity.matched, python_error: null, java_matched: parity.records, java_error: null, rows }
 }

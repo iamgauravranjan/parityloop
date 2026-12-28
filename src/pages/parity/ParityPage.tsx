@@ -154,7 +154,7 @@ function ParityReport({ job, parity }: { job: Job; parity: Parity }) {
         </section>
       )}
 
-      <OutputsPanel jobId={job.job_id} />
+      <OutputsPanel jobId={job.job_id} javaStatus={job.java?.status} />
     </div>
   )
 }

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.2.0
+  version: 1.3.0
 servers:
   - url: http://localhost:8000
 paths:
@@ -51,7 +51,7 @@ paths:
           schema: { type: string }
       responses:
         "200":
-          description: Input record, COBOL output and Python output, side by side
+          description: Input record with the COBOL, Python and Java outputs, side by side
           content:
             application/json:
               schema: { $ref: "#/components/schemas/RunOutputs" }
@@ -168,9 +168,15 @@ components:
         input: { type: string }
         cobol: { type: string, nullable: true, description: Output line, null when none was printed }
         python: { type: string, nullable: true, description: Output line, null when none was printed }
-        match: { type: boolean }
+        match: { type: boolean, description: COBOL and Python agree }
         diff_fields:
           type: array
+          items: { type: string }
+        java: { type: string, nullable: true, description: Output line, null when none was printed }
+        java_match: { type: boolean, nullable: true, description: COBOL and Java agree, null until the Java port has run }
+        java_diff_fields:
+          type: array
+          nullable: true
           items: { type: string }
     RunOutputs:
       type: object
@@ -179,6 +185,8 @@ components:
         records: { type: integer }
         matched: { type: integer }
         python_error: { type: string, nullable: true, description: Set when the final Python crashed or timed out }
+        java_matched: { type: integer, nullable: true, description: Null until the Java port has run }
+        java_error: { type: string, nullable: true, description: Set when the final Java did not compile, crashed or timed out }
         rows:
           type: array
           items: { $ref: "#/components/schemas/RecordOutput" }
@@ -192,6 +200,22 @@ components:
         seconds: { type: number }
         cost_usd: { type: string }
         python_code: { type: string }
+        java_code: { type: string, description: Set instead of python_code on Java attempts }
+    JavaPort:
+      type: object
+      description: The same program ported to Java and checked against the same COBOL outputs. Runs after the Python port.
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [running, passed, failed, error]
+          description: running continues after the job itself is done; error means no result, see error
+        java_code: { type: string }
+        parity: { $ref: "#/components/schemas/Parity" }
+        attempts:
+          type: array
+          items: { $ref: "#/components/schemas/Attempt" }
+        error: { $ref: "#/components/schemas/ApiError" }
     Review:
       type: object
       required: [state]
@@ -224,6 +248,7 @@ components:
         attempts:
           type: array
           items: { $ref: "#/components/schemas/Attempt" }
+        java: { $ref: "#/components/schemas/JavaPort" }
         review: { $ref: "#/components/schemas/Review" }
         error: { $ref: "#/components/schemas/ApiError" }
     Health:
