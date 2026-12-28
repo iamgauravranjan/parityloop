@@ -55,7 +55,7 @@ class CobolProgram:
         self.exe = compile_program(source, settings, trace)
         self.settings = settings
 
-    def run(self, input_path: Path, trace_to: Path | None = None) -> list[str]:
+    def run(self, input_path: Path, trace_to: Path | None = None, timeout: float | None = None) -> list[str]:
         data = input_path.read_bytes()
         if not self.file.line_sequential:
             data = data.replace(b'\n', b'')  # record sequential files have no line ends
@@ -64,11 +64,16 @@ class CobolProgram:
         with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
             path = Path(tmp) / self.file.assign
             path.write_bytes(data)
-            return run_program(self.exe, path, self.settings, self.file, trace_to)
+            return run_program(self.exe, path, self.settings, self.file, trace_to, timeout)
 
 
 def run_program(
-    exe: Path, input_path: Path, settings: Settings, file: InputFile | None = None, trace_to: Path | None = None
+    exe: Path,
+    input_path: Path,
+    settings: Settings,
+    file: InputFile | None = None,
+    trace_to: Path | None = None,
+    timeout: float | None = None,
 ) -> list[str]:
     """Runs the compiled program with its input file name pointing at the records; returns stdout lines."""
     env = settings.cobol_env()
@@ -85,7 +90,7 @@ def run_program(
             stdin=subprocess.DEVNULL,  # an ACCEPT must not wait for a keyboard
             capture_output=True,
             text=True,
-            timeout=settings.run_timeout,
+            timeout=timeout or settings.run_timeout,
             env=env,
             cwd=input_path.parent,
         )

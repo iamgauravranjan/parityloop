@@ -4,6 +4,7 @@ import repairSuccess from '../../../contract/fixtures/repair-success.json'
 import repairFailed from '../../../contract/fixtures/repair-failed.json'
 import invalidInput from '../../../contract/fixtures/invalid-input.json'
 import rateLimit from '../../../contract/fixtures/rate-limit.json'
+import logic from '../../../contract/fixtures/logic.json'
 import timeout from '../../../contract/fixtures/timeout.json'
 import { jobSchema } from '../schemas'
 import { mockOutputs } from './outputs'
@@ -93,6 +94,10 @@ export const handlers = [
     if (!parity) return HttpResponse.json(notFound, { status: 404 })
     return HttpResponse.json(mockOutputs(parity))
   }),
+
+  http.get('*/api/v1/jobs/:jobId/logic', ({ params }) =>
+    params.jobId === 'j_repair_failed' ? HttpResponse.json(logic) : HttpResponse.json(notFound, { status: 404 }),
+  ),
 
   http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {
     const jobId = String(params.jobId)

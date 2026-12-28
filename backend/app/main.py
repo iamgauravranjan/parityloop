@@ -17,7 +17,7 @@ from .cobol_source import check_records_fit, read_input_file
 from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
-from .models import Evaluation, Health, Job, JobCreated, Review, ReviewRequest, RunOutputs
+from .models import Evaluation, Health, Job, JobCreated, LogicReport, Review, ReviewRequest, RunOutputs
 from .parity import compare
 from .pipeline import run_job
 from .runners.python import run_python
@@ -90,6 +90,15 @@ def get_outputs(job_id: str) -> RunOutputs:
     return outputs
 
 
+@app.get('/api/v1/jobs/{job_id}/logic', response_model=LogicReport)
+def get_logic(job_id: str) -> LogicReport:
+    store.get(job_id)
+    report = run_files(job_id, settings).logic()
+    if report is None:
+        raise ApiError('NOT_FOUND', 'Branch coverage was not measured for this run. Start a new run to see it.')
+    return report
+
+
 def check_edit(job_id: str, code: str) -> None:
     """Refuses an edit unless it gives the COBOL outputs on every saved test input."""
     files = run_files(job_id, settings)
@@ -101,7 +110,15 @@ def check_edit(job_id: str, code: str) -> None:
     run = run_python(code, files.input_path, settings)
     result = compare(records, files.expected(), run.lines, run.error)
     if result.passed:
-        return
+        report = files.logic()
+        if report is None or report.generated is None:
+            return
+        # The edit must also hold on the generated branch and boundary tests.
+        rows = report.generated.rows
+        run = run_python(code, files.generated_path, settings)
+        result = compare([r.input for r in rows], [r.cobol or '' for r in rows], run.lines, run.error)
+        if result.passed:
+            return
     first = result.parity.failures[0]
     raise ApiError(
         'INVALID_INPUT',

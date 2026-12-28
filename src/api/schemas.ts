@@ -67,6 +67,45 @@ export const runOutputsSchema = z.object({
   rows: z.array(recordOutputSchema),
 })
 
+export const ruleCheckSchema = z.object({
+  id: z.string(),
+  cobol_lines: z.array(z.number().int()),
+  fields: z.array(z.string()),
+  python_lines: z.array(z.number().int()),
+  python_function: z.string().nullable(),
+  records: z.number().int(),
+  failed_records: z.number().int(),
+  status: z.enum(['passed', 'failed', 'not_tested']),
+})
+
+export const branchCheckSchema = z.object({
+  line: z.number().int(),
+  condition: z.string(),
+  label: z.string(),
+  measurable: z.boolean(),
+  covered: z.boolean(),
+  uploaded_records: z.number().int(),
+  generated_records: z.number().int(),
+})
+
+export const boundaryCheckSchema = z.object({
+  line: z.number().int(),
+  condition: z.string(),
+  records: z.array(z.number().int()),
+  inputs: z.array(z.string()),
+  status: z.enum(['passed', 'failed', 'not_found']),
+})
+
+export const logicReportSchema = z.object({
+  rules: z.array(ruleCheckSchema),
+  branches_total: z.number().int(),
+  branches_covered: z.number().int(),
+  branches: z.array(branchCheckSchema),
+  boundaries: z.array(boundaryCheckSchema),
+  generated: runOutputsSchema.nullable(),
+  note: z.string().nullable(),
+})
+
 export const attemptSchema = z.object({
   n: z.number().int(),
   status: z.enum(['passed', 'failed']),
@@ -81,6 +120,7 @@ export const javaPortSchema = z.object({
   status: z.enum(['running', 'passed', 'failed', 'error']),
   java_code: z.string().optional(),
   parity: paritySchema.optional(),
+  generated_parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
   error: apiErrorSchema.optional(),
 })
@@ -100,6 +140,7 @@ export const jobSchema = z.object({
   rules: z.array(ruleSchema).optional(),
   traps: z.array(trapSchema).optional(),
   parity: paritySchema.optional(),
+  generated_parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
   java: javaPortSchema.optional(),
   review: reviewSchema.optional(),
@@ -139,6 +180,10 @@ export type Failure = z.infer<typeof failureSchema>
 export type Parity = z.infer<typeof paritySchema>
 export type RecordOutput = z.infer<typeof recordOutputSchema>
 export type RunOutputs = z.infer<typeof runOutputsSchema>
+export type RuleCheck = z.infer<typeof ruleCheckSchema>
+export type BranchCheck = z.infer<typeof branchCheckSchema>
+export type BoundaryCheck = z.infer<typeof boundaryCheckSchema>
+export type LogicReport = z.infer<typeof logicReportSchema>
 export type Attempt = z.infer<typeof attemptSchema>
 export type JavaPort = z.infer<typeof javaPortSchema>
 export type Review = z.infer<typeof reviewSchema>

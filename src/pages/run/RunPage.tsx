@@ -98,6 +98,7 @@ function liveMessage(job: Job): string {
 
 function Verdict({ job }: { job: Job }) {
   const parity = job.parity
+  const generated = job.generated_parity
   const attempts = job.attempts ?? []
   const passed = attempts.at(-1)?.status === 'passed'
   const verified = isVerified(job)
@@ -121,12 +122,22 @@ function Verdict({ job }: { job: Job }) {
               <p className="text-2xl font-bold tracking-tight">
                 Verified on {parity.records} test inputs: every output matched.
               </p>
+            ) : parity.matched === parity.records && generated && generated.matched < generated.records ? (
+              <p className="text-2xl font-bold tracking-tight">
+                All {parity.records} uploaded records matched, but {generated.records - generated.matched} of{' '}
+                {generated.records} generated boundary tests differ.
+              </p>
             ) : (
               <p className="text-2xl font-bold tracking-tight">
                 Outputs matched on {parity.matched} of {parity.records} test inputs.{' '}
                 {parity.failures.length} mismatch{parity.failures.length === 1 ? '' : 'es'} need a look.
               </p>
             )
+          ) : null}
+          {verified && generated ? (
+            <p className="text-white/85">
+              It also matched on {generated.records} extra branch and boundary tests generated from the COBOL.
+            </p>
           ) : null}
           {attempts.length > 0 ? (
             <p className="text-white/85">
@@ -184,6 +195,7 @@ function Stats({ job }: { job: Job }) {
 
 const resultLinks: Array<{ to: string; title: string; text: string; icon: IconName }> = [
   { to: 'code', title: 'Code and outputs', text: 'The COBOL, its Python and Java versions, and what each one printed.', icon: 'code' },
+  { to: 'logic', title: 'Logic match', text: 'Each rule mapped to both programs, branches exercised and boundary tests.', icon: 'layers' },
   { to: 'review', title: 'Review', text: 'Rules, traps and side-by-side code. Accept, edit or reject.', icon: 'user' },
   { to: 'parity', title: 'Parity', text: 'Field-by-field comparison and any mismatching records.', icon: 'scale' },
   { to: 'attempts', title: 'Attempts', text: 'The repair loop: every attempt, its cost and its code.', icon: 'repair' },
@@ -259,7 +271,7 @@ export default function RunPage() {
         <>
           <Verdict job={data} />
           <Stats job={data} />
-          <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Run results">
+          <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Run results">
             {resultLinks.map((link) => (
               <Link
                 key={link.to}

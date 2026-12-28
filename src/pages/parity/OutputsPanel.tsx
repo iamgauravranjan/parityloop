@@ -66,7 +66,7 @@ function MatchLabel({ match, label }: { match: boolean; label: string }) {
   )
 }
 
-function OutputsTable({ outputs }: { outputs: RunOutputs }) {
+export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
   const [search, setSearch] = useState('')
   const [onlyMismatches, setOnlyMismatches] = useState(false)
   const [page, setPage] = useState(1)

@@ -54,3 +54,14 @@ test('the Code page shows COBOL, Python and Java with their outputs', async ({ p
   await expect(outputs.getByText('Python matches 497 of 500')).toBeVisible()
   await expect(outputs.getByText('Java matches 500 of 500')).toBeVisible()
 })
+
+test('the Logic page shows rules, branches and boundary tests', async ({ page }) => {
+  await page.goto('/jobs/j_repair_failed/logic')
+  await expect(page.getByText('3 of 4')).toBeVisible()
+  await expect(page.getByTestId('logic-rule-r1')).toContainText('differs on 4 of 502 records')
+  await page.getByTestId('logic-rule-r3').click()
+  await expect(page.getByTestId('logic-rule-r3')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('branch-row').filter({ hasText: 'not reached' })).toHaveCount(1)
+  await expect(page.getByTestId('boundary-row').filter({ hasText: 'no input found' })).toHaveCount(1)
+  await expect(page.getByLabel('Generated tests')).toContainText('Python matches 1 of 2')
+})

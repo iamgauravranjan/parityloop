@@ -68,6 +68,47 @@ class RunOutputs(BaseModel):
     rows: list[RecordOutput]
 
 
+class RuleCheck(BaseModel):
+    """One business rule: where it lives in both programs, and how the records that ran it compared."""
+
+    id: str
+    cobol_lines: list[int]
+    fields: list[str]  # output fields these COBOL lines can change
+    python_lines: list[int]  # suggested, matched on shared constants and names
+    python_function: str | None
+    records: int  # records that executed the COBOL lines
+    failed_records: int
+    status: Literal['passed', 'failed', 'not_tested']
+
+
+class BranchCheck(BaseModel):
+    line: int
+    condition: str
+    label: str
+    measurable: bool  # False when the trace cannot tell this branch from its siblings
+    covered: bool
+    uploaded_records: int
+    generated_records: int
+
+
+class BoundaryCheck(BaseModel):
+    line: int
+    condition: str
+    records: list[int]  # the two generated records on either side, empty when not found
+    inputs: list[str]
+    status: Literal['passed', 'failed', 'not_found']
+
+
+class LogicReport(BaseModel):
+    rules: list[RuleCheck]
+    branches_total: int
+    branches_covered: int
+    branches: list[BranchCheck]
+    boundaries: list[BoundaryCheck]
+    generated: RunOutputs | None  # outputs on the generated tests, None when there are none
+    note: str | None
+
+
 class Attempt(BaseModel):
     n: int
     status: Literal['passed', 'failed']
@@ -84,6 +125,7 @@ class JavaPort(BaseModel):
     status: Literal['running', 'passed', 'failed', 'error']
     java_code: str | None = None
     parity: Parity | None = None
+    generated_parity: Parity | None = None
     attempts: list[Attempt] | None = None
     error: ApiErrorBody | None = None  # set when status is error
 
@@ -107,7 +149,8 @@ class Job(BaseModel):
     python_code: str | None = None
     rules: list[Rule] | None = None
     traps: list[Trap] | None = None
-    parity: Parity | None = None
+    parity: Parity | None = None  # on the uploaded records
+    generated_parity: Parity | None = None  # on the generated branch and boundary tests
     attempts: list[Attempt] | None = None
     java: JavaPort | None = None
     review: Review | None = None

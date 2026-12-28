@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import UploadPage from './pages/upload/UploadPage'
 import RunPage from './pages/run/RunPage'
 import CodePage from './pages/code/CodePage'
+import LogicPage from './pages/logic/LogicPage'
 import ReviewPage from './pages/review/ReviewPage'
 import ParityPage from './pages/parity/ParityPage'
 import AttemptsPage from './pages/attempts/AttemptsPage'
@@ -17,6 +18,7 @@ export default function App() {
           <Route path="/" element={<UploadPage />} />
           <Route path="/jobs/:jobId" element={<RunPage />} />
           <Route path="/jobs/:jobId/code" element={<CodePage />} />
+          <Route path="/jobs/:jobId/logic" element={<LogicPage />} />
           <Route path="/jobs/:jobId/review" element={<ReviewPage />} />
           <Route path="/jobs/:jobId/parity" element={<ParityPage />} />
           <Route path="/jobs/:jobId/attempts" element={<AttemptsPage />} />

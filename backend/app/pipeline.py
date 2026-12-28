@@ -10,13 +10,15 @@ from pathlib import Path
 
 from .ai.interface import AIError, Analysis, Modernizer
 from .config import Settings
+from .coverage import TestPlan, build_plan
 from .errors import ApiError
+from .logic import build_report
 from .models import ApiErrorBody, Attempt, ErrorDetail, JavaPort, Job, Rule, Trap
 from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import CobolProgram
 from .runners.port import PortRun, Target, run_port
-from .runs import run_files
+from .runs import RunFiles, run_files
 from .shrink import as_failures, shrink_failures
 from .store import JobStore
 
@@ -33,6 +35,15 @@ class LoopResult:
     tokens: int
     cost_usd: Decimal
     final_run: PortRun  # what the last attempt printed
+    generated: Comparison | None = None  # the last attempt on the generated tests
+    generated_run: PortRun | None = None
+
+
+@dataclass
+class GeneratedTests:
+    records: list[str]
+    expected: list[str]
+    path: Path
 
 
 def money(value: Decimal) -> str:
@@ -54,10 +65,12 @@ def repair_loop(
     on_attempt=None,
     target: Target = 'python',
     analysis: Analysis | None = None,
+    tests: GeneratedTests | None = None,
 ) -> LoopResult:
     """Runs translate, then repair until the outputs match or attempts run out.
 
     Pass `analysis` to reuse one that is already paid for; its cost is then not counted again.
+    With `tests`, an attempt must also match on the generated branch and boundary inputs.
     """
     started = time.monotonic()
     if analysis is None:
@@ -73,11 +86,14 @@ def repair_loop(
         translation = modernizer.translate(source, analysis)
     code = translation.java_code or '' if target == 'java' else translation.python_code
     compile_error: str | None = None
+    generated: Comparison | None = None
+    generated_run: PortRun | None = None
     comparison: Comparison | None = None
     for n in range(1, max_attempts + 1):
         if n > 1:
             assert comparison is not None
-            failing = comparison.mismatches[:20]
+            failing = comparison.mismatches[: 12 if generated and generated.mismatches else 20]
+            failing += generated.mismatches[: 20 - len(failing)] if generated else []
             if target == 'java':
                 failing = [] if compile_error else failing
                 translation = modernizer.repair_java(source, analysis, code, failing, compile_error)
@@ -98,11 +114,17 @@ def repair_loop(
         comparison = compare(records, expected, run.lines, run.error)
         if not comparison.passed and run.error is None:
             add_shrunk(comparison, source, code, analysis, settings, target)
+        if tests:
+            generated_run = (
+                PortRun([], compile_error) if compile_error else run_port(code, tests.path, settings, target)
+            )
+            generated = compare(tests.records, tests.expected, generated_run.lines, generated_run.error)
+        passed = comparison.passed and (generated is None or generated.passed)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
         attempt = Attempt(
             n=n,
-            status='passed' if comparison.passed else 'failed',
+            status='passed' if passed else 'failed',
             tokens=translation.usage.tokens + (analysis_tokens if n == 1 else 0),
             seconds=round(translation.usage.seconds + run_seconds, 2),
             cost_usd=money(translation.usage.cost_usd + (analysis_cost if n == 1 else Decimal(0))),
@@ -112,10 +134,11 @@ def repair_loop(
         attempts.append(attempt)
         if on_attempt:
             on_attempt(attempts, comparison)
-        if comparison.passed:
+        if passed:
             break
     assert comparison is not None
-    return LoopResult(analysis, attempts, code, comparison, time.monotonic() - started, tokens, cost, run)
+    seconds = time.monotonic() - started
+    return LoopResult(analysis, attempts, code, comparison, seconds, tokens, cost, run, generated, generated_run)
 
 
 def add_shrunk(
@@ -150,6 +173,34 @@ def to_error(exc: Exception) -> ApiErrorBody:
     )
 
 
+def make_plan(source: str, records: list[str], settings: Settings) -> TestPlan | None:
+    """Coverage is extra evidence: when it cannot be measured, the run goes on without it."""
+    try:
+        return build_plan(source, records, settings)
+    except Exception as exc:  # noqa: BLE001
+        log.warning('No branch coverage for this program: %s', exc)
+        return None
+
+
+def save_logic(
+    files: RunFiles, plan: TestPlan | None, source: str, python: LoopResult, java: PortRun | None = None
+) -> None:
+    if plan is None:
+        return
+    files.save_logic(
+        build_report(
+            plan,
+            python.analysis.rules,
+            source,
+            python.final_code,
+            python.comparison,
+            python.generated,
+            python.generated_run,
+            java,
+        )
+    )
+
+
 def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modernizer, settings: Settings) -> None:
     def set_running(job: Job) -> None:
         job.status = 'running'
@@ -169,6 +220,12 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             )
         files.save_expected(expected)
 
+        plan = make_plan(source, records, settings)
+        tests = None
+        if plan and plan.records:
+            files.save_generated(plan.records)
+            tests = GeneratedTests(plan.records, plan.expected, files.generated_path)
+
         def show_progress(attempts: list[Attempt], comparison: Comparison) -> None:
             def change(job: Job) -> None:
                 job.attempts = list(attempts)
@@ -176,10 +233,19 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             store.update(job_id, change)
 
         result = repair_loop(
-            source, records, files.input_path, expected, modernizer, settings, settings.max_attempts, show_progress
+            source,
+            records,
+            files.input_path,
+            expected,
+            modernizer,
+            settings,
+            settings.max_attempts,
+            show_progress,
+            tests=tests,
         )
 
         files.save_outputs(build_outputs(records, expected, result.final_run.lines, result.final_run.error))
+        save_logic(files, plan, source, result)
 
         def finish(job: Job) -> None:
             job.status = 'done'
@@ -187,6 +253,7 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             job.rules = [Rule(**vars(r)) for r in result.analysis.rules]
             job.traps = [Trap(**vars(t)) for t in result.analysis.traps]
             job.parity = result.comparison.parity
+            job.generated_parity = result.generated.parity if result.generated else None
             job.attempts = result.attempts
             if settings.java_target:
                 job.java = JavaPort(status='running')
@@ -202,7 +269,7 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
         store.update(job_id, fail)
         return
     if settings.java_target:
-        port_to_java(job_id, source, records, expected, result, store, modernizer, settings)
+        port_to_java(job_id, source, records, expected, result, plan, tests, store, modernizer, settings)
 
 
 def port_to_java(
@@ -211,6 +278,8 @@ def port_to_java(
     records: list[str],
     expected: list[str],
     python: LoopResult,
+    plan: TestPlan | None,
+    tests: GeneratedTests | None,
     store: JobStore,
     modernizer: Modernizer,
     settings: Settings,
@@ -241,14 +310,17 @@ def port_to_java(
             show_progress,
             target='java',
             analysis=python.analysis,
+            tests=tests,
         )
         files.save_outputs(
             build_outputs(records, expected, python.final_run.lines, python.final_run.error, result.final_run)
         )
+        save_logic(files, plan, source, python, result.generated_run)
         save(
-            status='passed' if result.comparison.passed else 'failed',
+            status=result.attempts[-1].status,
             java_code=result.final_code,
             parity=result.comparison.parity,
+            generated_parity=result.generated.parity if result.generated else None,
             attempts=result.attempts,
         )
     except Exception as exc:  # noqa: BLE001 - shown on the Java panel; the Python result stands

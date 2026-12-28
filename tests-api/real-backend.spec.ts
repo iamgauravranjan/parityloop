@@ -30,6 +30,11 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(outputs.getByText('Java matches 200 of 200')).toBeVisible()
   await expect(outputs.getByTestId('java-output').first()).toBeVisible()
 
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Logic' }).click()
+  await expect(page.getByText('6 of 6')).toBeVisible()
+  await expect(page.getByTestId('logic-rule-r1')).toContainText('passed on')
+  await expect(page.getByLabel('Boundary tests')).toContainText('both sides match')
+
   await page.getByRole('navigation').first().getByRole('link', { name: 'Review' }).click()
   const decision = page.getByTestId('review-state')
   await expect(decision).toHaveText('No decision yet.')

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createJob, getHealth, getJob, getLatestEvaluation, getOutputs, reviewJob } from './client'
+import { createJob, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, reviewJob } from './client'
 import type { ApiRequestError } from './client'
-import type { Evaluation, Health, Job, JobCreated, RunOutputs } from './schemas'
+import type { Evaluation, Health, Job, JobCreated, LogicReport, RunOutputs } from './schemas'
 
 export function useJob(jobId: string | undefined) {
   return useQuery<Job, ApiRequestError>({
@@ -24,6 +24,14 @@ export function useOutputs(jobId: string, javaStatus?: string) {
   return useQuery<RunOutputs, ApiRequestError>({
     queryKey: ['outputs', jobId, javaStatus],
     queryFn: () => getOutputs(jobId),
+    retry: (failureCount, error) => error.retryable && failureCount < 2,
+  })
+}
+
+export function useLogic(jobId: string, javaStatus?: string) {
+  return useQuery<LogicReport, ApiRequestError>({
+    queryKey: ['logic', jobId, javaStatus],
+    queryFn: () => getLogic(jobId),
     retry: (failureCount, error) => error.retryable && failureCount < 2,
   })
 }

@@ -16,6 +16,7 @@ import re
 import tempfile
 import time
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
@@ -28,7 +29,8 @@ from .runners.cobol import CobolProgram
 
 MAX_MEASURED = 500  # of the uploaded records; the report says so when there are more
 MAX_GENERATED = 150
-BATCH = 120
+BATCH = 60
+TRIAL_TIMEOUT = 4.0  # seconds for one batch of trial inputs; some values make a COBOL program loop forever
 NEGATIVE_DIGITS = 'pqrstuvwxy'
 
 Taken = dict[int, set[int]]  # decision index -> branch indexes this record took
@@ -72,12 +74,12 @@ class Tracer:
         for index, d in enumerate(flow.decisions):
             self.by_event[(d.line, d.kind)].append(index)
 
-    def run(self, records: list[str]) -> tuple[list[str], list[RecordTrace]]:
+    def run(self, records: list[str], timeout: float | None = None) -> tuple[list[str], list[RecordTrace]]:
         with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
             path = Path(tmp) / 'input.txt'
             path.write_text('\n'.join(records) + '\n', encoding='utf-8', newline='\n')
             trace = Path(tmp) / 'trace.txt'
-            lines = self.program.run(path, trace_to=trace)
+            lines = self.program.run(path, trace_to=trace, timeout=timeout)
             if len(lines) != len(records):
                 raise ApiError('INVALID_INPUT', 'The COBOL did not print one line per generated record.')
             with trace.open(encoding='utf-8', errors='replace') as events:
@@ -193,21 +195,38 @@ class _Search:
     def __init__(self, tracer: Tracer, fields: list[Field], bases: list[str], deadline: float) -> None:
         self.tracer, self.fields, self.bases, self.deadline = tracer, fields, bases, deadline
         self.seen: dict[str, RecordTrace] = {}
+        self.refused: set[str] = set()
 
     def out_of_time(self) -> bool:
         return time.monotonic() > self.deadline
 
     def trace(self, records: list[str]) -> None:
-        fresh = [r for r in dict.fromkeys(records) if r not in self.seen]
-        for start in range(0, len(fresh), BATCH):
-            if self.out_of_time():
-                return
-            batch = fresh[start : start + BATCH]
-            try:
-                _, traces = self.tracer.run(batch)
-            except ApiError:
-                continue  # the COBOL cannot process one of these values; leave the batch out
-            self.seen.update(zip(batch, traces, strict=True))
+        fresh = [r for r in dict.fromkeys(records) if r not in self.seen and r not in self.refused]
+        batches = [fresh[n : n + BATCH] for n in range(0, len(fresh), BATCH)]
+        while batches and not self.out_of_time():
+            with ThreadPoolExecutor(4) as pool:
+                results = list(pool.map(self._try, batches))
+            failed = [batch for batch, traces in zip(batches, results, strict=True) if traces is None]
+            for batch, traces in zip(batches, results, strict=True):
+                if traces is not None:
+                    self.seen.update(zip(batch, traces, strict=True))
+            # One value the COBOL cannot process stops its whole batch: split to find it, and leave it out.
+            self.refused.update(batch[0] for batch in failed if len(batch) == 1)
+            batches = [
+                b[n : n + size]
+                for b in failed
+                if len(b) > 1
+                for size in [-(-len(b) // 6)]
+                for n in range(0, len(b), size)
+            ]
+
+    def _try(self, batch: list[str]) -> list[RecordTrace] | None:
+        if self.out_of_time():
+            return None
+        try:
+            return self.tracer.run(batch, TRIAL_TIMEOUT)[1]
+        except ApiError:
+            return None
 
     def missing(self, covered: set[tuple[int, int]]) -> set[tuple[int, int]]:
         return {
@@ -218,6 +237,8 @@ class _Search:
         """Records that reach branches the uploaded data never took."""
         chosen: list[str] = []
         self.trace([f.put(base, v) for base in self.bases for f in self.fields for v in f.pool])
+        for f in self.fields:  # do not combine values that already failed on their own
+            f.pool = [v for v in f.pool if not any(f.put(base, v) in self.refused for base in self.bases)]
         for _ in range(4):
             for record, trace in self.seen.items():
                 new = {(i, b) for i, taken in trace.taken.items() for b in taken} & self.missing(covered)
@@ -245,7 +266,7 @@ class _Search:
                     if not f.numeric:
                         continue
                     points = []
-                    for text in f.pool:
+                    for text in dict.fromkeys([*f.pool, f.get(base)]):
                         side = self.side(f.put(base, text), target)
                         value = f.number(text)
                         if side is not None and value is not None:

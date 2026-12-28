@@ -35,6 +35,7 @@ export default function Layout() {
                 <span className="hidden font-mono text-xs text-slate-400 lg:block">{jobId}</span>
                 <NavLink to={jobBase} end className={navClass}>Overview</NavLink>
                 <NavLink to={`${jobBase}/code`} className={navClass}>Code</NavLink>
+                <NavLink to={`${jobBase}/logic`} className={navClass}>Logic</NavLink>
                 <NavLink to={`${jobBase}/review`} className={navClass}>Review</NavLink>
                 <NavLink to={`${jobBase}/parity`} className={navClass}>Parity</NavLink>
                 <NavLink to={`${jobBase}/attempts`} className={navClass}>Attempts</NavLink>

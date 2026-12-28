@@ -1,0 +1,31 @@
+{
+  "rules": [
+    { "id": "r1", "cobol_lines": [9], "fields": ["interest"], "python_lines": [4], "python_function": "interest", "records": 502, "failed_records": 4, "status": "failed" },
+    { "id": "r2", "cobol_lines": [9], "fields": ["interest"], "python_lines": [4], "python_function": "interest", "records": 502, "failed_records": 4, "status": "failed" },
+    { "id": "r3", "cobol_lines": [5], "fields": [], "python_lines": [], "python_function": null, "records": 0, "failed_records": 0, "status": "not_tested" }
+  ],
+  "branches_total": 4,
+  "branches_covered": 3,
+  "branches": [
+    { "line": 9, "condition": "IF BALANCE > 100000", "label": "true", "measurable": true, "covered": true, "uploaded_records": 120, "generated_records": 1 },
+    { "line": 9, "condition": "IF BALANCE > 100000", "label": "false (no ELSE)", "measurable": true, "covered": true, "uploaded_records": 380, "generated_records": 1 },
+    { "line": 10, "condition": "IF RATE = 0", "label": "true", "measurable": true, "covered": false, "uploaded_records": 0, "generated_records": 0 },
+    { "line": 10, "condition": "IF RATE = 0", "label": "false (no ELSE)", "measurable": true, "covered": true, "uploaded_records": 500, "generated_records": 2 }
+  ],
+  "boundaries": [
+    { "line": 9, "condition": "IF BALANCE > 100000", "records": [1, 2], "inputs": ["ACCT00010000000500", "ACCT00010000001500"], "status": "failed" },
+    { "line": 10, "condition": "IF RATE = 0", "records": [], "inputs": [], "status": "not_found" }
+  ],
+  "generated": {
+    "records": 2,
+    "matched": 1,
+    "python_error": null,
+    "java_matched": 2,
+    "java_error": null,
+    "rows": [
+      { "record": 1, "input": "ACCT00010000000500", "cobol": "account=ACCT;interest=416.67", "python": "account=ACCT;interest=416.67", "match": true, "diff_fields": [], "java": "account=ACCT;interest=416.67", "java_match": true, "java_diff_fields": [] },
+      { "record": 2, "input": "ACCT00010000001500", "cobol": "account=ACCT;interest=1250.01", "python": "account=ACCT;interest=1250.00", "match": false, "diff_fields": ["interest"], "java": "account=ACCT;interest=1250.01", "java_match": true, "java_diff_fields": [] }
+    ]
+  },
+  "note": null
+}

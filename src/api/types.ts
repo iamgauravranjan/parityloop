@@ -129,6 +129,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/logic": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rules mapped to code, branch coverage and boundary tests */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Logic match report */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LogicReport"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -315,6 +354,47 @@ export interface components {
             java_error?: string | null;
             rows: components["schemas"]["RecordOutput"][];
         };
+        RuleCheck: {
+            id: string;
+            cobol_lines: number[];
+            /** @description Output fields these COBOL lines can change */
+            fields: string[];
+            /** @description Suggested by shared constants and names */
+            python_lines: number[];
+            python_function: string | null;
+            /** @description Records that executed these COBOL lines */
+            records: number;
+            failed_records: number;
+            /** @enum {string} */
+            status: "passed" | "failed" | "not_tested";
+        };
+        BranchCheck: {
+            line: number;
+            condition: string;
+            label: string;
+            measurable: boolean;
+            covered: boolean;
+            uploaded_records: number;
+            generated_records: number;
+        };
+        BoundaryCheck: {
+            line: number;
+            condition: string;
+            /** @description The two generated records on either side */
+            records: number[];
+            inputs: string[];
+            /** @enum {string} */
+            status: "passed" | "failed" | "not_found";
+        };
+        LogicReport: {
+            rules: components["schemas"]["RuleCheck"][];
+            branches_total: number;
+            branches_covered: number;
+            branches: components["schemas"]["BranchCheck"][];
+            boundaries: components["schemas"]["BoundaryCheck"][];
+            generated: components["schemas"]["RunOutputs"] | null;
+            note: string | null;
+        };
         Attempt: {
             n: number;
             /** @enum {string} */
@@ -335,6 +415,7 @@ export interface components {
             status: "running" | "passed" | "failed" | "error";
             java_code?: string;
             parity?: components["schemas"]["Parity"];
+            generated_parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
             error?: components["schemas"]["ApiError"];
         };
@@ -359,6 +440,8 @@ export interface components {
             rules?: components["schemas"]["Rule"][];
             traps?: components["schemas"]["Trap"][];
             parity?: components["schemas"]["Parity"];
+            /** @description Result on the generated branch and boundary tests; parity covers only the uploaded records */
+            generated_parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
             java?: components["schemas"]["JavaPort"];
             review?: components["schemas"]["Review"];

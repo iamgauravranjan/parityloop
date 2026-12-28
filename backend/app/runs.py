@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Settings
-from .models import RunOutputs
+from .models import LogicReport, RunOutputs
 
 
 @dataclass
@@ -42,6 +42,25 @@ class RunFiles:
         if not self.outputs_path.exists():
             return None
         return RunOutputs.model_validate_json(self.outputs_path.read_text(encoding='utf-8'))
+
+    @property
+    def generated_path(self) -> Path:
+        return self.folder / 'generated.txt'
+
+    def save_generated(self, records: list[str]) -> None:
+        self.generated_path.write_text('\n'.join(records) + '\n', encoding='utf-8', newline='\n')
+
+    @property
+    def logic_path(self) -> Path:
+        return self.folder / 'logic.json'
+
+    def save_logic(self, report: LogicReport) -> None:
+        self.logic_path.write_text(report.model_dump_json(), encoding='utf-8')
+
+    def logic(self) -> LogicReport | None:
+        if not self.logic_path.exists():
+            return None
+        return LogicReport.model_validate_json(self.logic_path.read_text(encoding='utf-8'))
 
     def records(self) -> list[str]:
         return _lines(self.input_path)
