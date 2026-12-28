@@ -30,7 +30,7 @@ gcloud secrets add-iam-policy-binding gemini-api-key --member="serviceAccount:PR
 From the repository root:
 
 ```powershell
-gcloud run deploy parityloop --source . --region asia-south1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest --set-env-vars GEMINI_MODEL=gemini-3.8-flash --memory 1Gi --cpu 1 --max-instances 1 --no-cpu-throttling --timeout 300
+gcloud run deploy parityloop --source . --region asia-south1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest --set-env-vars GEMINI_MODEL=gemini-3.8-flash --memory 2Gi --cpu 2 --max-instances 1 --no-cpu-throttling --timeout 300
 ```
 
 Why these flags:
@@ -39,8 +39,10 @@ Why these flags:
   one instance, polling for a job could reach an instance that does not have it.
 - `--no-cpu-throttling`: jobs run in a background thread after the upload returns.
   With CPU throttled outside requests, a run would crawl.
-- `/tmp` on Cloud Run is memory: jobs are lost when the instance stops. That is fine for
-  a demo; uploads are small.
+- `--memory 2Gi --cpu 2`: a run compiles several COBOL variants and starts a JVM for the Java port.
+  This is an estimate; it has not been measured on Cloud Run.
+- `/tmp` on Cloud Run is memory: jobs and the cached ports used when Gemini fails are lost when the
+  instance stops. That is fine for a demo; uploads are small.
 
 ## Check it
 
@@ -48,8 +50,8 @@ Why these flags:
 curl https://YOUR-SERVICE-URL/api/v1/health
 ```
 
-Expect `{"ok":true,"cobc":true,"ai":"gemini-3.8-flash"}`. `ai` reads
-`offline-fake (no Gemini key)` when the secret is missing.
+Expect `{"ok":true,"cobc":true,"ai":"gemini-3.8-flash","ai_mode":"gemini"}`. `ai_mode` reads
+`offline_fake` when the secret is missing.
 
 ## Compare page numbers
 
