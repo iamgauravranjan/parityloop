@@ -47,6 +47,22 @@ class Parity(BaseModel):
     failures: list[Failure]
 
 
+class RecordOutput(BaseModel):
+    record: int
+    input: str
+    cobol: str | None  # None when the program printed no line for this record
+    python: str | None
+    match: bool
+    diff_fields: list[str]
+
+
+class RunOutputs(BaseModel):
+    records: int
+    matched: int
+    python_error: str | None  # set when the final Python crashed or timed out
+    rows: list[RecordOutput]
+
+
 class Attempt(BaseModel):
     n: int
     status: Literal['passed', 'failed']

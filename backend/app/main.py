@@ -16,7 +16,7 @@ from .ai import get_modernizer
 from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
-from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
+from .models import Evaluation, Job, JobCreated, Review, ReviewRequest, RunOutputs
 from .parity import compare
 from .pipeline import run_job
 from .runners.python import run_python
@@ -70,6 +70,15 @@ async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile 
 @app.get('/api/v1/jobs/{job_id}')
 async def get_job(job_id: str) -> JSONResponse:
     return JSONResponse(dump(store.get(job_id)))
+
+
+@app.get('/api/v1/jobs/{job_id}/outputs', response_model=RunOutputs)
+def get_outputs(job_id: str) -> RunOutputs:
+    store.get(job_id)  # NOT_FOUND for an unknown job
+    outputs = run_files(job_id, settings).outputs()
+    if outputs is None:
+        raise ApiError('NOT_FOUND', 'No program outputs are saved for this run. Start a new run to see them.')
+    return outputs
 
 
 def check_edit(job_id: str, code: str) -> None:

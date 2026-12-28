@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: http://localhost:8000
 paths:
@@ -40,6 +40,21 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Job" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/outputs:
+    get:
+      summary: What both programs printed for every input record (final attempt)
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Input record, COBOL output and Python output, side by side
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunOutputs" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/jobs/{job_id}/review:
     post:
@@ -136,6 +151,28 @@ components:
         failures:
           type: array
           items: { $ref: "#/components/schemas/Failure" }
+    RecordOutput:
+      type: object
+      required: [record, input, cobol, python, match, diff_fields]
+      properties:
+        record: { type: integer, description: 1-based input record number }
+        input: { type: string }
+        cobol: { type: string, nullable: true, description: Output line, null when none was printed }
+        python: { type: string, nullable: true, description: Output line, null when none was printed }
+        match: { type: boolean }
+        diff_fields:
+          type: array
+          items: { type: string }
+    RunOutputs:
+      type: object
+      required: [records, matched, python_error, rows]
+      properties:
+        records: { type: integer }
+        matched: { type: integer }
+        python_error: { type: string, nullable: true, description: Set when the final Python crashed or timed out }
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/RecordOutput" }
     Attempt:
       type: object
       required: [n, status, tokens, seconds, cost_usd]

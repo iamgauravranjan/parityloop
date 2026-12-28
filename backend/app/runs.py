@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Settings
+from .models import RunOutputs
 
 
 @dataclass
@@ -29,6 +30,18 @@ class RunFiles:
 
     def save_expected(self, lines: list[str]) -> None:
         self.expected_path.write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='\n')
+
+    @property
+    def outputs_path(self) -> Path:
+        return self.folder / 'outputs.json'
+
+    def save_outputs(self, outputs: RunOutputs) -> None:
+        self.outputs_path.write_text(outputs.model_dump_json(), encoding='utf-8')
+
+    def outputs(self) -> RunOutputs | None:
+        if not self.outputs_path.exists():
+            return None
+        return RunOutputs.model_validate_json(self.outputs_path.read_text(encoding='utf-8'))
 
     def records(self) -> list[str]:
         return _lines(self.input_path)

@@ -12,9 +12,10 @@ from .ai.interface import AIError, Analysis, Modernizer
 from .config import Settings
 from .errors import ApiError
 from .models import ApiErrorBody, Attempt, ErrorDetail, Job, Rule, Trap
+from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import compile_program, run_program
-from .runners.python import run_python
+from .runners.python import PythonRun, run_python
 from .runs import run_files
 from .shrink import as_failures, shrink_failures
 from .store import JobStore
@@ -31,6 +32,7 @@ class LoopResult:
     seconds: float
     tokens: int
     cost_usd: Decimal
+    final_run: PythonRun  # what the last attempt printed
 
 
 def money(value: Decimal) -> str:
@@ -86,7 +88,9 @@ def repair_loop(
         if comparison.passed:
             break
     assert comparison is not None
-    return LoopResult(analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost)
+    return LoopResult(
+        analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost, run
+    )
 
 
 def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings) -> None:
@@ -142,6 +146,8 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
         result = repair_loop(
             source, records, files.input_path, expected, modernizer, settings, settings.max_attempts, show_progress
         )
+
+        files.save_outputs(build_outputs(records, expected, result.final_run.lines, result.final_run.error))
 
         def finish(job: Job) -> None:
             job.status = 'done'

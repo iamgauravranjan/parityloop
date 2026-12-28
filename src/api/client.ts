@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import { apiErrorSchema, evaluationSchema, jobCreatedSchema, jobSchema } from './schemas'
-import type { Evaluation, Job, JobCreated } from './schemas'
+import { apiErrorSchema, evaluationSchema, jobCreatedSchema, jobSchema, runOutputsSchema } from './schemas'
+import type { Evaluation, Job, JobCreated, RunOutputs } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -69,6 +69,10 @@ export function createJob(cobolFile: File, inputFile: File): Promise<JobCreated>
 
 export function getJob(jobId: string): Promise<Job> {
   return request(`/api/v1/jobs/${encodeURIComponent(jobId)}`, jobSchema)
+}
+
+export function getOutputs(jobId: string): Promise<RunOutputs> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/outputs`, runOutputsSchema)
 }
 
 export function reviewJob(

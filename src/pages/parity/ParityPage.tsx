@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { Icon } from '../../components/icons'
 import JobGate from '../../components/JobGate'
 import { Card, PageHeader, Pill } from '../../components/ui'
+import OutputsPanel from './OutputsPanel'
 import { cx } from '../../components/styles'
 
 export default function ParityPage() {
@@ -101,7 +102,7 @@ function ParityReport({ job, parity }: { job: Job; parity: Parity }) {
           No mismatches found
         </Card>
       ) : (
-        <section className="space-y-3">
+        <section aria-label="Mismatches" className="space-y-3">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <h2 className="text-lg font-semibold">Mismatches</h2>
             <p className="text-xs text-slate-500">
@@ -152,6 +153,8 @@ function ParityReport({ job, parity }: { job: Job; parity: Parity }) {
           </Card>
         </section>
       )}
+
+      <OutputsPanel jobId={job.job_id} />
     </div>
   )
 }

@@ -20,6 +20,9 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
 
   await page.getByRole('navigation').first().getByRole('link', { name: 'Parity' }).click()
   await expect(page.getByText('200 of 200 records matched')).toBeVisible()
+  const outputs = page.getByRole('region', { name: 'Program outputs' })
+  await expect(outputs.getByTestId('output-row')).toHaveCount(50)
+  await expect(outputs.getByTestId('output-row').first()).toContainText('FDA0000')
 
   await page.getByRole('navigation').first().getByRole('link', { name: 'Review' }).click()
   const decision = page.getByTestId('review-state')

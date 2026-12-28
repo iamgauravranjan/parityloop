@@ -6,6 +6,7 @@ import invalidInput from '../../../contract/fixtures/invalid-input.json'
 import rateLimit from '../../../contract/fixtures/rate-limit.json'
 import timeout from '../../../contract/fixtures/timeout.json'
 import { jobSchema } from '../schemas'
+import { mockOutputs } from './outputs'
 import type { Evaluation, Job, Review } from '../schemas'
 
 const fixtures: Record<string, Job> = {
@@ -85,6 +86,12 @@ export const handlers = [
 
     const review = reviews.get(jobId)
     return HttpResponse.json(review ? { ...job, review } : job)
+  }),
+
+  http.get('*/api/v1/jobs/:jobId/outputs', ({ params }) => {
+    const parity = fixtures[String(params.jobId)]?.parity
+    if (!parity) return HttpResponse.json(notFound, { status: 404 })
+    return HttpResponse.json(mockOutputs(parity))
   }),
 
   http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {

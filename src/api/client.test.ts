@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { setupServer } from 'msw/node'
 import { handlers } from './mocks/handlers'
-import { createJob, getJob, getLatestEvaluation, reviewJob } from './client'
+import outputsFixture from '../../contract/fixtures/outputs.json'
+import { runOutputsSchema } from './schemas'
+import { createJob, getJob, getLatestEvaluation, getOutputs, reviewJob } from './client'
 
 const server = setupServer(...handlers)
 
@@ -48,6 +50,17 @@ describe('api client against mocks', () => {
       code: 'GEMINI_RATE_LIMIT',
       retryable: true,
     })
+  })
+
+  it('accepts the outputs fixture, including missing lines', () => {
+    const outputs = runOutputsSchema.parse(outputsFixture)
+    expect(outputs.rows[2].python).toBeNull()
+  })
+
+  it.each(['j_success', 'j_repair_failed'])('returns outputs that agree with parity for %s', async (id) => {
+    const [job, outputs] = await Promise.all([getJob(id), getOutputs(id)])
+    expect(outputs.rows.length).toBe(job.parity?.records)
+    expect(outputs.rows.filter((r) => r.match).length).toBe(job.parity?.matched)
   })
 
   it('records a review decision', async () => {

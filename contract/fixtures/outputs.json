@@ -1,0 +1,10 @@
+{
+  "records": 3,
+  "matched": 1,
+  "python_error": null,
+  "rows": [
+    { "record": 1, "input": "ACCT00100010000005000", "cobol": "ACCOUNT=ACCT001;INTEREST=0000004.17", "python": "ACCOUNT=ACCT001;INTEREST=4.17", "match": true, "diff_fields": [] },
+    { "record": 2, "input": "ACCT00200002507503250", "cobol": "ACCOUNT=ACCT002;INTEREST=0000006.79", "python": "ACCOUNT=ACCT002;INTEREST=6.80", "match": false, "diff_fields": ["INTEREST"] },
+    { "record": 3, "input": "ACCT00300000000100500", "cobol": "ACCOUNT=ACCT003;INTEREST=0000000.00", "python": null, "match": false, "diff_fields": ["ACCOUNT", "INTEREST"] }
+  ]
+}

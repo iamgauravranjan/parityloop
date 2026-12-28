@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createJob, getJob, getLatestEvaluation, reviewJob } from './client'
+import { createJob, getJob, getLatestEvaluation, getOutputs, reviewJob } from './client'
 import type { ApiRequestError } from './client'
-import type { Evaluation, Job, JobCreated } from './schemas'
+import type { Evaluation, Job, JobCreated, RunOutputs } from './schemas'
 
 export function useJob(jobId: string | undefined) {
   return useQuery<Job, ApiRequestError>({
@@ -13,6 +13,14 @@ export function useJob(jobId: string | undefined) {
       const status = query.state.data?.status
       return status === 'queued' || status === 'running' ? 1000 : false
     },
+    retry: (failureCount, error) => error.retryable && failureCount < 2,
+  })
+}
+
+export function useOutputs(jobId: string) {
+  return useQuery<RunOutputs, ApiRequestError>({
+    queryKey: ['outputs', jobId],
+    queryFn: () => getOutputs(jobId),
     retry: (failureCount, error) => error.retryable && failureCount < 2,
   })
 }

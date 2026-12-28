@@ -21,7 +21,20 @@ test('review, parity, and comparison screens work', async ({ page }) => {
 
   await page.getByRole('link', { name: 'Parity' }).click()
   await expect(page.getByText('497 of 500 records matched')).toBeVisible()
-  await expect(page.locator('tbody tr')).toHaveCount(3)
+  await expect(page.getByRole('region', { name: 'Mismatches' }).locator('tbody tr')).toHaveCount(3)
+
+  const outputs = page.getByRole('region', { name: 'Program outputs' })
+  await expect(outputs.getByTestId('output-row')).toHaveCount(50)
+  await expect(outputs.getByText('Page 1 of 10')).toBeVisible()
+  await outputs.getByRole('button', { name: 'Next' }).click()
+  await expect(outputs.getByTestId('output-row').first()).toContainText('#51')
+  await outputs.getByLabel('Show only mismatches').check()
+  await expect(outputs.getByTestId('output-row')).toHaveCount(3)
+  await expect(outputs.getByTestId('output-row').first().locator('mark')).toHaveCount(2)
+  await outputs.getByLabel('Search outputs').fill('10.26')
+  await expect(outputs.getByTestId('output-row')).toHaveCount(1)
+  await outputs.getByLabel('Search outputs').fill('no such value')
+  await expect(outputs.getByText('No records match this filter.')).toBeVisible()
 
   await page.getByRole('link', { name: 'Compare' }).click()
   await expect(page.getByRole('row', { name: /One-shot Gemini baseline/ })).toBeVisible()

@@ -90,6 +90,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/outputs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What both programs printed for every input record (final attempt) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Input record, COBOL output and Python output, side by side */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RunOutputs"];
+                    };
+                };
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -211,6 +250,24 @@ export interface components {
             records: number;
             matched: number;
             failures: components["schemas"]["Failure"][];
+        };
+        RecordOutput: {
+            /** @description 1-based input record number */
+            record: number;
+            input: string;
+            /** @description Output line */
+            cobol: string | null;
+            /** @description Output line */
+            python: string | null;
+            match: boolean;
+            diff_fields: string[];
+        };
+        RunOutputs: {
+            records: number;
+            matched: number;
+            /** @description Set when the final Python crashed or timed out */
+            python_error: string | null;
+            rows: components["schemas"]["RecordOutput"][];
         };
         Attempt: {
             n: number;

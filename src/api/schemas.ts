@@ -45,6 +45,22 @@ export const paritySchema = z.object({
   failures: z.array(failureSchema),
 })
 
+export const recordOutputSchema = z.object({
+  record: z.number().int(),
+  input: z.string(),
+  cobol: z.string().nullable(),
+  python: z.string().nullable(),
+  match: z.boolean(),
+  diff_fields: z.array(z.string()),
+})
+
+export const runOutputsSchema = z.object({
+  records: z.number().int(),
+  matched: z.number().int(),
+  python_error: z.string().nullable(),
+  rows: z.array(recordOutputSchema),
+})
+
 export const attemptSchema = z.object({
   n: z.number().int(),
   status: z.enum(['passed', 'failed']),
@@ -98,6 +114,8 @@ export type Rule = z.infer<typeof ruleSchema>
 export type Trap = z.infer<typeof trapSchema>
 export type Failure = z.infer<typeof failureSchema>
 export type Parity = z.infer<typeof paritySchema>
+export type RecordOutput = z.infer<typeof recordOutputSchema>
+export type RunOutputs = z.infer<typeof runOutputsSchema>
 export type Attempt = z.infer<typeof attemptSchema>
 export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>
