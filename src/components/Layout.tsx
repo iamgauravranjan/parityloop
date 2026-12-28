@@ -1,5 +1,6 @@
-import { Link, NavLink, Outlet, useMatch } from 'react-router-dom'
-import { Icon } from './icons'
+import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
+import { AiBadge, AiBanner } from './AiStatus'
+import ErrorBoundary from './ErrorBoundary'
 import Logo from './Logo'
 
 function navClass({ isActive }: { isActive: boolean }) {
@@ -9,6 +10,7 @@ function navClass({ isActive }: { isActive: boolean }) {
 }
 
 export default function Layout() {
+  const { pathname } = useLocation()
   // Job links show only on a job page and point at that job.
   const jobMatch = useMatch('/jobs/:jobId/*')
   const jobId = jobMatch?.params.jobId
@@ -41,15 +43,15 @@ export default function Layout() {
             <NavLink to="/compare" className={navClass}>Compare</NavLink>
           </nav>
 
-          <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-medium text-slate-200 md:inline-flex">
-            <Icon name="spark" className="h-3.5 w-3.5 text-violet-300" />
-            Powered by Gemini
-          </span>
+          <AiBadge />
         </div>
       </header>
+      <AiBanner />
 
       <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10">
-        <Outlet />
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
 
       <footer className="border-t border-slate-200 bg-white">

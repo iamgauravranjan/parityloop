@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from app.ai.gemini import GeminiModernizer, clean_code, cost_of
+from app.ai.gemini import ATTEMPTS, GeminiModernizer, clean_code, cost_of
 from app.ai.interface import AIError, Analysis
 from app.config import settings
 from app.pipeline import cobol_outputs, repair_loop
@@ -114,11 +114,11 @@ def test_one_shot_gets_no_runtime_help():
 
 def test_rate_limit_is_retried_then_reported():
     limit = errors.ClientError(429, {'error': {'code': 429, 'message': 'quota', 'status': 'RESOURCE_EXHAUSTED'}})
-    m, client = modernizer(limit, limit, limit)
+    m, client = modernizer(*[limit] * ATTEMPTS)
     with pytest.raises(AIError) as caught:
         m.one_shot('X')
     assert caught.value.code == 'GEMINI_RATE_LIMIT' and caught.value.retryable
-    assert len(client.calls) == 3
+    assert len(client.calls) == ATTEMPTS
 
 
 def test_used_up_daily_quota_is_not_retried():

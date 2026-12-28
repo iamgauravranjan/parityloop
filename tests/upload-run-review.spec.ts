@@ -9,7 +9,7 @@ const cobol = Buffer.from(
     '           STOP RUN.',
   ].join('\n'),
 )
-const inputs = Buffer.from('ACCT001,1000.00,0.0500\nACCT002,250.75,0.0325\n')
+const inputs = Buffer.from('ACCT001010000005000\nACCT002002507503250\n')
 
 test('upload, watch the run finish, then accept on the review page', async ({ page }) => {
   await page.goto('/')

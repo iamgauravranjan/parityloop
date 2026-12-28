@@ -6,6 +6,7 @@ code produced for open-source or synthetic programs.
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,15 @@ class PythonRun:
     error: str | None = None  # last line of the traceback, or a timeout note
 
 
+def _describe(trace: list[str]) -> str:
+    """The last traceback line plus where in the port it happened, which repair needs."""
+    if not trace:
+        return 'The Python stopped with an error.'
+    places = re.findall(r'ported\.py", line (\d+), in (\S+)', '\n'.join(trace))
+    where = f' (line {places[-1][0]}, in {places[-1][1]})' if places else ''
+    return trace[-1] + where
+
+
 def run_python(code: str, input_path: Path, settings: Settings) -> PythonRun:
     with tempfile.TemporaryDirectory(dir=settings.work_dir) as tmp:
         module = Path(tmp) / 'ported.py'
@@ -57,5 +67,5 @@ def run_python(code: str, input_path: Path, settings: Settings) -> PythonRun:
             return PythonRun([], f'The Python took longer than {settings.run_timeout:g} seconds.')
     if result.returncode != 0:
         trace = (result.stderr or '').strip().splitlines()
-        return PythonRun([], trace[-1] if trace else 'The Python stopped with an error.')
+        return PythonRun([], _describe(trace))
     return PythonRun([line.rstrip('\r') for line in result.stdout.split('\n') if line.strip()])

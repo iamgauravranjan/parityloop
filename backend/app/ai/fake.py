@@ -3,7 +3,7 @@
 It reads the COBOL with simple patterns (rules, traps, input layout). It can only "port"
 the bundled samples, by returning their hand-written `reference.py`. Its first attempt
 drops ROUNDED (truncates instead), so the repair loop has something to fix; repair
-returns the reference. Any other program gets code that raises NotImplementedError.
+returns the reference. Any other program is refused with a clear message.
 It is a demo and test fallback, not a translator.
 """
 
@@ -14,8 +14,9 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
+from ..cobol_source import code_lines
 from ..config import settings
-from .interface import Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
+from .interface import AIError, Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
 
 TRAP_PATTERNS: list[tuple[str, str, str]] = [
     (r'\bROUNDED\b', 'ROUNDED', 'high'),
@@ -26,10 +27,6 @@ TRAP_PATTERNS: list[tuple[str, str, str]] = [
 ]
 
 FIELD = re.compile(r'^\s*\d{2}\s+([A-Z0-9-]+)\s+PIC\s+([^\s.]+)', re.IGNORECASE)
-
-UNKNOWN_PY = """def run(records):
-    raise NotImplementedError('The offline fake cannot port this program; set GEMINI_API_KEY.')
-"""
 
 
 def _pic_length(pic: str) -> int:
@@ -45,7 +42,7 @@ def _references(samples_dir: Path) -> dict[str, str]:
     for folder in sorted(samples_dir.iterdir()) if samples_dir.exists() else []:
         program, reference = folder / 'program.cbl', folder / 'reference.py'
         if program.exists() and reference.exists():
-            found[_program_id(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
+            found[_code(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
     return found
 
 
@@ -53,9 +50,21 @@ def _first_try(code: str) -> str:
     return code.replace('rounded=True', 'rounded=False')
 
 
-def _program_id(source: str) -> str:
-    match = re.search(r'PROGRAM-ID\.\s*([A-Z0-9-]+)', source, re.IGNORECASE)
-    return match.group(1).upper() if match else ''
+def _code(source: str) -> str:
+    """The program without comments and spacing, so an edited sample is not mistaken for the original."""
+    return '\n'.join(' '.join(line.split()) for _, line in code_lines(source))
+
+
+def _reference(source: str) -> str:
+    reference = _references(settings.samples_dir).get(_code(source))
+    if reference is None:
+        raise AIError(
+            'GEMINI_UNAVAILABLE',
+            'Gemini is not active on this server. The offline fake can only port the bundled samples, '
+            'so this program was not converted.',
+            retryable=False,
+        )
+    return reference
 
 
 def _usage(tokens: int) -> Usage:
@@ -66,6 +75,7 @@ class FakeModernizer:
     model_name = 'offline-fake (no Gemini key)'
 
     def analyze(self, cobol_source: str) -> Analysis:
+        _reference(cobol_source)  # refuse unknown programs before doing any work
         lines = cobol_source.split('\n')
         traps: list[Trap] = []
         rules: list[Rule] = []
@@ -101,16 +111,12 @@ class FakeModernizer:
         return Analysis(rules=rules, traps=traps, input_layout=layout, usage=_usage(900))
 
     def translate(self, cobol_source: str, analysis: Analysis) -> Translation:
-        reference = _references(settings.samples_dir).get(_program_id(cobol_source))
-        if reference is None:
-            return Translation(UNKNOWN_PY, _usage(1200))
-        return Translation(_first_try(reference), _usage(1800))
+        return Translation(_first_try(_reference(cobol_source)), _usage(1800))
 
     def repair(
         self, cobol_source: str, analysis: Analysis, previous_code: str, mismatches: list[Mismatch]
     ) -> Translation:
-        reference = _references(settings.samples_dir).get(_program_id(cobol_source))
-        return Translation(reference if reference is not None else previous_code, _usage(2400))
+        return Translation(_reference(cobol_source), _usage(2400))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self.translate(cobol_source, Analysis(rules=[], traps=[]))

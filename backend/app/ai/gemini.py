@@ -36,8 +36,9 @@ except ImportError:  # pragma: no cover
 
 DEFAULT_MODEL = 'gemini-3.8-flash'
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
-ATTEMPTS = 3
-TIMEOUT_MS = 180_000
+ATTEMPTS = 5  # waits of 2, 4, 8 and 16 seconds: overload (503) often clears within that
+GIVE_UP_AFTER = 150.0  # seconds for one call including retries
+TIMEOUT_MS = 75_000  # an overloaded Gemini can hang until the request times out
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,7 @@ class GeminiModernizer:
             response_json_schema=schema,
         )
         last_error: AIError | None = None
+        first_try = time.monotonic()
         for attempt in range(1, ATTEMPTS + 1):
             started = time.monotonic()
             try:
@@ -129,7 +131,8 @@ class GeminiModernizer:
                     if isinstance(data, dict):
                         return data, usage
                     last_error = AIError('GEMINI_UNAVAILABLE', 'Gemini returned JSON of the wrong shape.')
-            if not last_error.retryable or attempt == ATTEMPTS:
+            out_of_time = time.monotonic() - first_try > GIVE_UP_AFTER
+            if not last_error.retryable or attempt == ATTEMPTS or out_of_time:
                 break
             delay = 2.0 * 2 ** (attempt - 1)
             log.warning('Gemini call failed (%s), retrying in %.0fs', last_error.message, delay)

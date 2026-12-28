@@ -17,7 +17,7 @@ from .config import Settings
 from .errors import ApiError
 from .models import Failure
 from .parity import compare
-from .runners.cobol import compile_program, run_program
+from .runners.cobol import CobolProgram
 from .runners.python import run_python
 
 
@@ -59,7 +59,7 @@ class _Checker:
     """Runs COBOL and Python on a batch of records; returns each record's mismatches."""
 
     def __init__(self, source: str, code: str, settings: Settings) -> None:
-        self.exe = compile_program(source, settings)
+        self.program = CobolProgram(source, settings)
         self.code = code
         self.settings = settings
 
@@ -68,7 +68,7 @@ class _Checker:
             path = Path(tmp) / 'input.txt'
             path.write_text('\n'.join(batch) + '\n', encoding='utf-8', newline='\n')
             try:
-                expected = run_program(self.exe, path, self.settings)
+                expected = self.program.run(path)
             except ApiError:
                 return None  # the COBOL rejected a candidate; stop shrinking this record
             if len(expected) != len(batch):

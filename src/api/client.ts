@@ -1,6 +1,6 @@
 import type { z } from 'zod'
-import { apiErrorSchema, evaluationSchema, jobCreatedSchema, jobSchema, runOutputsSchema } from './schemas'
-import type { Evaluation, Job, JobCreated, RunOutputs } from './schemas'
+import { apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobSchema, runOutputsSchema } from './schemas'
+import type { Evaluation, Health, Job, JobCreated, RunOutputs } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -89,4 +89,8 @@ export function reviewJob(
 
 export function getLatestEvaluation(): Promise<Evaluation> {
   return request('/api/v1/evaluations/latest', evaluationSchema)
+}
+
+export function getHealth(): Promise<Health> {
+  return request('/api/v1/health', healthSchema)
 }

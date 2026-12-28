@@ -14,7 +14,7 @@ from .errors import ApiError
 from .models import ApiErrorBody, Attempt, ErrorDetail, Job, Rule, Trap
 from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
-from .runners.cobol import compile_program, run_program
+from .runners.cobol import CobolProgram
 from .runners.python import PythonRun, run_python
 from .runs import run_files
 from .shrink import as_failures, shrink_failures
@@ -40,8 +40,7 @@ def money(value: Decimal) -> str:
 
 
 def cobol_outputs(source: str, input_path: Path, settings: Settings) -> list[str]:
-    exe = compile_program(source, settings)
-    return run_program(exe, input_path, settings)
+    return CobolProgram(source, settings).run(input_path)
 
 
 def repair_loop(
@@ -114,7 +113,7 @@ def to_error(exc: Exception) -> ApiErrorBody:
         return ApiErrorBody(error=ErrorDetail(code=exc.code, message=exc.message, retryable=exc.retryable))
     log.exception('Unexpected error in job', exc_info=exc)
     return ApiErrorBody(
-        error=ErrorDetail(code='GEMINI_UNAVAILABLE', message='The run failed unexpectedly. Try again.', retryable=True)
+        error=ErrorDetail(code='INTERNAL_ERROR', message='The run failed unexpectedly. Try again.', retryable=True)
     )
 
 

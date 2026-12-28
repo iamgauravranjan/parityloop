@@ -12,11 +12,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from .ai import get_modernizer
+from .ai import active_ai, get_modernizer
+from .cobol_source import check_records_fit, read_input_file
 from .config import BACKEND_DIR, settings
 from .errors import ApiError
 from .evaluation import load_latest
-from .models import Evaluation, Job, JobCreated, Review, ReviewRequest, RunOutputs
+from .models import Evaluation, Health, Job, JobCreated, Review, ReviewRequest, RunOutputs
 from .parity import compare
 from .pipeline import run_job
 from .runners.python import run_python
@@ -51,6 +52,13 @@ async def bad_request(_: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(error.body(), status_code=error.status)
 
 
+@app.exception_handler(Exception)
+async def unexpected(_: Request, exc: Exception) -> JSONResponse:
+    logging.getLogger('parityloop').exception('Unexpected error', exc_info=exc)
+    error = ApiError('INTERNAL_ERROR', 'Something went wrong on the server. Try again.', retryable=True)
+    return JSONResponse(error.body(), status_code=error.status)
+
+
 def dump(job: Job) -> dict:
     return job.model_dump(exclude_none=True)
 
@@ -59,6 +67,7 @@ def dump(job: Job) -> dict:
 async def create_job(cobol_file: UploadFile = File(...), input_file: UploadFile = File(...)) -> JobCreated:
     source = check_cobol(cobol_file.filename or '', await cobol_file.read(), settings.max_upload_bytes)
     records = check_records(await input_file.read(), settings.max_upload_bytes)
+    check_records_fit(records, source, read_input_file(source))
     if store.active_count() >= settings.max_active_jobs:
         raise ApiError('GEMINI_RATE_LIMIT', 'Too many runs in progress. Retry in a moment.', retryable=True)
     modernizer = get_modernizer()
@@ -127,9 +136,10 @@ async def latest_evaluation() -> Evaluation:
     return load_latest()
 
 
-@app.get('/api/v1/health')
-async def health() -> dict:
-    return {'ok': True, 'cobc': bool(settings.cobc), 'ai': get_modernizer().model_name}
+@app.get('/api/v1/health', response_model=Health)
+async def health() -> Health:
+    mode, model = active_ai()
+    return Health(ok=True, cobc=bool(settings.cobc), ai=model, ai_mode=mode)
 
 
 # -- the built frontend (npm run build -> dist/), served from the same origin ------------

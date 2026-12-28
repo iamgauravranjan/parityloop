@@ -9,6 +9,7 @@ export const apiErrorSchema = z.object({
       'GEMINI_UNAVAILABLE',
       'TIMEOUT',
       'NOT_FOUND',
+      'INTERNAL_ERROR',
     ]),
     message: z.string(),
     retryable: z.boolean(),
@@ -104,6 +105,13 @@ export const evalRowSchema = z.object({
   cost_usd: z.string(),
 })
 
+export const healthSchema = z.object({
+  ok: z.boolean(),
+  cobc: z.boolean(),
+  ai: z.string(),
+  ai_mode: z.enum(['gemini', 'offline_fake', 'unavailable']),
+})
+
 export const evaluationSchema = z.object({
   runs: z.array(evalRowSchema),
 })
@@ -120,5 +128,6 @@ export type Attempt = z.infer<typeof attemptSchema>
 export type Review = z.infer<typeof reviewSchema>
 export type Job = z.infer<typeof jobSchema>
 export type JobCreated = z.infer<typeof jobCreatedSchema>
+export type Health = z.infer<typeof healthSchema>
 export type EvalRow = z.infer<typeof evalRowSchema>
 export type Evaluation = z.infer<typeof evaluationSchema>

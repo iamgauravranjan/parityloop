@@ -11,6 +11,7 @@ ErrorCode = Literal[
     'GEMINI_UNAVAILABLE',
     'TIMEOUT',
     'NOT_FOUND',
+    'INTERNAL_ERROR',
 ]
 
 STATUS: dict[str, int] = {
@@ -20,6 +21,7 @@ STATUS: dict[str, int] = {
     'GEMINI_UNAVAILABLE': 503,
     'TIMEOUT': 504,
     'NOT_FOUND': 404,
+    'INTERNAL_ERROR': 500,
 }
 
 

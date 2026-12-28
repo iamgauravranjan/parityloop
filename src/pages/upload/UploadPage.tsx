@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCreateJob } from '../../api/hooks'
@@ -8,6 +8,7 @@ import type { IconName } from '../../components/icons'
 import { Spinner } from '../../components/Spinner'
 import { Card } from '../../components/ui'
 import { buttonClasses, cx } from '../../components/styles'
+import { checkRecords, programRecordWidth } from './recordCheck'
 import { recordCount, sampleFiles, samples } from './samples'
 import type { Sample } from './samples'
 
@@ -49,10 +50,11 @@ type DropProps = {
   accept?: string
   file: File | null
   problem: string | null
+  note?: string
   onPick: (file: File | null) => void
 }
 
-function FileDrop({ label, hint, icon, accept, file, problem, onPick }: DropProps) {
+function FileDrop({ label, hint, icon, accept, file, problem, note, onPick }: DropProps) {
   const [over, setOver] = useState(false)
   const ok = file && !problem
   return (
@@ -104,9 +106,30 @@ function FileDrop({ label, hint, icon, accept, file, problem, onPick }: DropProp
           onChange={(e) => onPick(e.target.files?.[0] ?? null)}
         />
       </label>
-      {problem ? <p className="mt-2 text-sm text-rose-700">{problem}</p> : null}
+      {problem ? (
+        <p className="mt-2 text-sm text-rose-700">{problem}</p>
+      ) : note ? (
+        <p className="mt-2 text-sm text-emerald-700">{note}</p>
+      ) : null}
     </div>
   )
+}
+
+// The file's text once it has been read; undefined while reading or when there is no file.
+function useFileText(file: File | null): string | undefined {
+  const [read, setRead] = useState<{ file: File; text: string } | null>(null)
+  useEffect(() => {
+    if (!file || file.size > MAX_BYTES) return
+    let current = true
+    file.text().then(
+      (text) => current && setRead({ file, text }),
+      () => undefined, // an unreadable file is reported by the server
+    )
+    return () => {
+      current = false
+    }
+  }, [file])
+  return read && read.file === file ? read.text : undefined
 }
 
 export default function UploadPage() {
@@ -117,7 +140,14 @@ export default function UploadPage() {
   const [sampleId, setSampleId] = useState<string | null>(null)
 
   const cobolProblem = cobolFile ? checkCobolFile(cobolFile) : null
-  const inputProblem = inputFile ? checkInputFile(inputFile) : null
+  const cobolText = useFileText(cobolFile)
+  const inputText = useFileText(inputFile)
+  const inputFileProblem = inputFile ? checkInputFile(inputFile) : null
+  const recordCheck =
+    inputText !== undefined && !inputFileProblem
+      ? checkRecords(inputText, cobolText !== undefined && !cobolProblem ? programRecordWidth(cobolText) : null)
+      : null
+  const inputProblem = inputFileProblem ?? (recordCheck && !recordCheck.ok ? recordCheck.message : null)
   const canStart =
     Boolean(cobolFile) && Boolean(inputFile) && !cobolProblem && !inputProblem && !createJob.isPending
 
@@ -215,10 +245,11 @@ export default function UploadPage() {
             />
             <FileDrop
               label="Input records file"
-              hint="One fixed-width record per line, up to 1 MB."
+              hint="Any data for this program: one fixed-width record per line, up to 1 MB."
               icon="table"
               file={inputFile}
               problem={inputProblem}
+              note={recordCheck?.message}
               onPick={pickInputFile}
             />
 

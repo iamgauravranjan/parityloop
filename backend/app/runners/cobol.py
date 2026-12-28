@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import tempfile
 from pathlib import Path
 
+from ..cobol_source import InputFile, read_input_file
 from ..config import Settings
 from ..errors import ApiError
 
@@ -45,14 +47,38 @@ def compile_program(source: str, settings: Settings) -> Path:
     return exe
 
 
-def run_program(exe: Path, input_path: Path, settings: Settings) -> list[str]:
-    """Runs the compiled program with INFILE pointing at the records; returns stdout lines."""
+class CobolProgram:
+    """A compiled program plus how it reads its input file."""
+
+    def __init__(self, source: str, settings: Settings) -> None:
+        self.file = read_input_file(source)
+        self.exe = compile_program(source, settings)
+        self.settings = settings
+
+    def run(self, input_path: Path) -> list[str]:
+        data = input_path.read_bytes()
+        if not self.file.line_sequential:
+            data = data.replace(b'\n', b'')  # record sequential files have no line ends
+        # A private folder holding the records under the name the program opens, because
+        # GnuCOBOL does not map names with a dot, such as "TXN.DAT", through the environment.
+        with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
+            path = Path(tmp) / self.file.assign
+            path.write_bytes(data)
+            return run_program(self.exe, path, self.settings, self.file)
+
+
+def run_program(exe: Path, input_path: Path, settings: Settings, file: InputFile | None = None) -> list[str]:
+    """Runs the compiled program with its input file name pointing at the records; returns stdout lines."""
     env = settings.cobol_env()
-    for name in ('INFILE', 'DD_INFILE', 'dd_INFILE'):
+    input_path = input_path.resolve()  # the program runs in another folder
+    assign = file.assign if file else 'INFILE'
+    for name in (f'DD_{assign}', f'dd_{assign}'):
         env[name] = str(input_path)
+    env.setdefault(assign, str(input_path))  # never replace a real variable such as PATH
     try:
         result = subprocess.run(
             [str(exe)],
+            stdin=subprocess.DEVNULL,  # an ACCEPT must not wait for a keyboard
             capture_output=True,
             text=True,
             timeout=settings.run_timeout,

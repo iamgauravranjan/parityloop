@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.1.0
+  version: 1.2.0
 servers:
   - url: http://localhost:8000
 paths:
@@ -85,6 +85,15 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Evaluation" }
+  /api/v1/health:
+    get:
+      summary: Is the server ready, and which AI is active
+      responses:
+        "200":
+          description: Server status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Health" }
 components:
   responses:
     Error:
@@ -103,7 +112,7 @@ components:
           properties:
             code:
               type: string
-              enum: [INVALID_INPUT, COMPILE_ERROR, GEMINI_RATE_LIMIT, GEMINI_UNAVAILABLE, TIMEOUT, NOT_FOUND]
+              enum: [INVALID_INPUT, COMPILE_ERROR, GEMINI_RATE_LIMIT, GEMINI_UNAVAILABLE, TIMEOUT, NOT_FOUND, INTERNAL_ERROR]
             message: { type: string }
             retryable: { type: boolean }
     JobCreated:
@@ -217,6 +226,17 @@ components:
           items: { $ref: "#/components/schemas/Attempt" }
         review: { $ref: "#/components/schemas/Review" }
         error: { $ref: "#/components/schemas/ApiError" }
+    Health:
+      type: object
+      required: [ok, cobc, ai, ai_mode]
+      properties:
+        ok: { type: boolean }
+        cobc: { type: boolean, description: GnuCOBOL is installed on the server }
+        ai: { type: string, description: Model name }
+        ai_mode:
+          type: string
+          enum: [gemini, offline_fake, unavailable]
+          description: offline_fake can only port the bundled samples
     EvalRow:
       type: object
       required: [name, parity_percent, failing_cases, seconds, tokens, cost_usd]

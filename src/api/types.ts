@@ -208,6 +208,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Is the server ready, and which AI is active */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Server status */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Health"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -215,7 +251,7 @@ export interface components {
         ApiError: {
             error: {
                 /** @enum {string} */
-                code: "INVALID_INPUT" | "COMPILE_ERROR" | "GEMINI_RATE_LIMIT" | "GEMINI_UNAVAILABLE" | "TIMEOUT" | "NOT_FOUND";
+                code: "INVALID_INPUT" | "COMPILE_ERROR" | "GEMINI_RATE_LIMIT" | "GEMINI_UNAVAILABLE" | "TIMEOUT" | "NOT_FOUND" | "INTERNAL_ERROR";
                 message: string;
                 retryable: boolean;
             };
@@ -302,6 +338,18 @@ export interface components {
             attempts?: components["schemas"]["Attempt"][];
             review?: components["schemas"]["Review"];
             error?: components["schemas"]["ApiError"];
+        };
+        Health: {
+            ok: boolean;
+            /** @description GnuCOBOL is installed on the server */
+            cobc: boolean;
+            /** @description Model name */
+            ai: string;
+            /**
+             * @description offline_fake can only port the bundled samples
+             * @enum {string}
+             */
+            ai_mode: "gemini" | "offline_fake" | "unavailable";
         };
         EvalRow: {
             name: string;

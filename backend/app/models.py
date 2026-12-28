@@ -102,6 +102,13 @@ class JobCreated(BaseModel):
     status: JobStatus
 
 
+class Health(BaseModel):
+    ok: bool
+    cobc: bool  # GnuCOBOL found on the server
+    ai: str  # model name
+    ai_mode: Literal['gemini', 'offline_fake', 'unavailable']
+
+
 class EvalRow(BaseModel):
     name: str
     parity_percent: str

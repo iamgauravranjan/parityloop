@@ -31,16 +31,52 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(decision).toHaveText('Accepted.')
 })
 
-test('real backend: records of different widths are refused', async ({ page }) => {
+test('upload page checks record width before sending', async ({ page }) => {
+  await page.goto('/')
+  const start = page.getByRole('button', { name: 'Start' })
+  await page.getByLabel('COBOL file').setInputFiles(`${sample}/program.cbl`)
+  const input = page.getByLabel('Input records file')
+
+  await input.setInputFiles({ name: 'uneven.txt', mimeType: 'text/plain', buffer: Buffer.from('AAAA\nBBB\n') })
+  await expect(page.getByText('Line 2 is 3 characters wide, but line 1 is 4.')).toBeVisible()
+  await expect(start).toBeDisabled()
+
+  await input.setInputFiles('backend/samples/atm/input.txt')
+  await expect(page.getByText('the COBOL program reads 23-character records')).toBeVisible()
+  await expect(start).toBeDisabled()
+
+  await input.setInputFiles(`${sample}/input.txt`)
+  await expect(page.getByText("200 records, 23 characters each. This matches the program's record.")).toBeVisible()
+  await expect(start).toBeEnabled()
+})
+
+test('real backend: bad digits are refused with the line and field', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('COBOL file').setInputFiles(`${sample}/program.cbl`)
   await page.getByLabel('Input records file').setInputFiles({
     name: 'bad.txt',
     mimeType: 'text/plain',
-    buffer: Buffer.from('ACCT00100010000005000\nACCT002000025\n'),
+    buffer: Buffer.from('FDA000005517250000725NY\nFDA00010551x250000725NY\n'),
   })
   await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page.getByRole('alert')).toContainText('wrong width starting at line 2')
+  await expect(page.getByRole('alert')).toContainText('Line 2 of the input file has')
   await expect(page.getByRole('alert')).toContainText('INVALID_INPUT')
-  await expect(page).toHaveURL(/\/$/)
+})
+
+test('offline fake is announced and refuses an unseen program', async ({ page }) => {
+  const program = 'backend/tests/programs/locker'
+  await page.goto('/')
+  await expect(page.getByTestId('ai-badge')).toHaveText('Offline fake')
+  await expect(page.getByText('Only the bundled samples can be converted')).toBeVisible()
+  await page.getByLabel('COBOL file').setInputFiles(`${program}/program.cbl`)
+  await page.getByLabel('Input records file').setInputFiles(`${program}/input.txt`)
+  await page.getByRole('button', { name: 'Start' }).click()
+  await expect(page.getByText('The offline fake can only port the bundled samples')).toBeVisible({ timeout: 45_000 })
+})
+
+test('an unknown address shows a message, not a blank page', async ({ page }) => {
+  await page.goto('/no/such/page')
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible()
+  await page.goto('/jobs/j_nope')
+  await expect(page.getByRole('alert')).toContainText('Job not found')
 })

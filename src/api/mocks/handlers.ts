@@ -114,6 +114,10 @@ export const handlers = [
     return HttpResponse.json({ ...job, review })
   }),
 
+  http.get('*/api/v1/health', () =>
+    HttpResponse.json({ ok: true, cobc: true, ai: 'gemini-3.8-flash', ai_mode: 'gemini' }),
+  ),
+
   http.get('*/api/v1/evaluations/latest', async () => {
     await delay(200)
     return HttpResponse.json(evaluation)

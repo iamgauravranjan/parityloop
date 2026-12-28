@@ -17,14 +17,19 @@ Program I/O convention (the COBOL program and your Python follow the same one):
 - Output: exactly one line per input record, in input order, `FIELD=VALUE;FIELD=VALUE`,
   the same field names, order and text the COBOL DISPLAY statement produces.
   Leading and trailing spaces in a value do not matter; everything else must be identical.
+- Values kept in WORKING-STORAGE carry over from one record to the next unless the program
+  resets them. Keep that state across `records` inside `run` (never in module globals).
+- The input file name and organization do not matter to the port; `records` always has one
+  string per record.
 - Python: one module that defines `def run(records: list[str]) -> list[str]`. It may import
   only the standard library and `cobol_decimal`. Never use float for any number.
 """
 
 COBOL_RULES = """\
 COBOL rules that ports usually get wrong:
-- Fixed format: only columns 8-72 are code. Text from column 73 on is ignored by the
-  compiler, even in the middle of a statement. Column 7 '*' marks a comment line.
+- Fixed format (unless the source starts with >>SOURCE FORMAT IS FREE): only columns 8-72
+  are code. Text from column 73 on is ignored by the compiler, even in the middle of a
+  statement. Column 7 '*' marks a comment line.
 - ROUNDED rounds half away from zero. Without ROUNDED, results are truncated toward zero.
 - Storing a result into a field that is too small silently drops the high-order digits,
   unless the statement has ON SIZE ERROR (then the target keeps its old value and the

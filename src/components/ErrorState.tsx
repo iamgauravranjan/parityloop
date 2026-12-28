@@ -9,6 +9,7 @@ const hints: Record<string, string> = {
   TIMEOUT: 'The run took too long. Try a smaller input file.',
   NOT_FOUND: 'We could not find that job.',
   NETWORK_ERROR: 'Cannot reach the server. Check that the backend is running.',
+  INTERNAL_ERROR: 'This is a problem on our side, not in your files.',
   CONTRACT_MISMATCH: 'The server sent data in an unexpected format.',
 }
 
@@ -18,8 +19,8 @@ export function ErrorState({ error, onRetry }: Props) {
   const known = error instanceof ApiRequestError
   const code = known ? error.code : 'UNKNOWN_ERROR'
   const message = known ? error.message : 'Something went wrong.'
-  // A used-up daily quota is not retryable, so the 'wait a moment' hint would be wrong.
-  const hint = code === 'GEMINI_RATE_LIMIT' && known && !error.retryable ? undefined : hints[code]
+  // When Gemini cannot come back by waiting (daily quota, no key), a 'try again soon' hint would be wrong.
+  const hint = code.startsWith('GEMINI_') && known && !error.retryable ? undefined : hints[code]
   const canRetry = Boolean(onRetry) && (known ? error.retryable : true)
 
   return (

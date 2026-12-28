@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 
-from .interface import Modernizer
+from .interface import AIError, Modernizer
 
 
 def get_modernizer() -> Modernizer:
@@ -22,7 +22,17 @@ def get_modernizer() -> Modernizer:
         else:
             return GeminiModernizer()
     if choice == 'gemini':
-        raise RuntimeError('PARITYLOOP_AI=gemini but GEMINI_API_KEY is not set')
+        raise AIError('GEMINI_UNAVAILABLE', 'No Gemini API key is set on the server.', retryable=False)
     from .fake import FakeModernizer
 
     return FakeModernizer()
+
+
+def active_ai() -> tuple[str, str]:
+    """(mode, model name) for the health endpoint and the badge in the header."""
+    try:
+        modernizer = get_modernizer()
+    except (AIError, ImportError):
+        return 'unavailable', 'none'
+    mode = 'offline_fake' if type(modernizer).__name__ == 'FakeModernizer' else 'gemini'
+    return mode, modernizer.model_name

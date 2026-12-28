@@ -72,7 +72,7 @@ def test_job_repairs_until_outputs_match_then_review():
 
 @needs_cobc
 def test_compile_error_fails_the_job():
-    bad = b'       IDENTIFICATION DIVISION.\n       PROGRAM-ID. BAD.\n       PROCEDURE DIVISION.\n           MOVE.\n'
+    bad = (SAMPLE / 'program.cbl').read_bytes().replace(b'CLOSE IN-FILE', b'CLOSE NO-SUCH')
     job = wait_for(upload(cobol=bad).json()['job_id'])
     assert job['status'] == 'failed'
     assert job['error']['error']['code'] == 'COMPILE_ERROR'
@@ -162,3 +162,42 @@ def test_evaluation_resumes_after_the_daily_quota(tmp_path):
     assert result.runs[1].parity_percent == '100.0'
     assert not progress_path(cfg).exists()
     assert len(json.loads(detail_path(cfg).read_text(encoding='utf-8'))['programs']) == total
+
+
+def test_health_names_the_active_ai(monkeypatch):
+    assert client.get('/api/v1/health').json()['ai_mode'] == 'offline_fake'
+    monkeypatch.setenv('PARITYLOOP_AI', 'gemini')
+    monkeypatch.setenv('GEMINI_API_KEY', '')
+    assert client.get('/api/v1/health').json()['ai_mode'] == 'unavailable'
+    monkeypatch.setenv('GEMINI_API_KEY', 'not-a-real-key')
+    monkeypatch.setenv('GEMINI_MODEL', 'gemini-3.8-flash')
+    body = client.get('/api/v1/health').json()
+    assert (body['ai_mode'], body['ai']) == ('gemini', 'gemini-3.8-flash')
+
+
+def test_upload_refuses_input_for_another_program():
+    other = (settings.samples_dir / 'emi' / 'input.txt').read_bytes()
+    wrong_width = upload(records=(settings.samples_dir / 'atm' / 'input.txt').read_bytes())
+    assert_error(wrong_width, 400, 'INVALID_INPUT')
+    assert '23-character records' in wrong_width.json()['error']['message']
+    wrong_data = upload(records=other.replace(b'0', b'?'))
+    assert_error(wrong_data, 400, 'INVALID_INPUT')
+
+
+def test_unexpected_errors_keep_the_error_shape(monkeypatch):
+    def broken():
+        raise RuntimeError('boom')
+
+    monkeypatch.setattr('app.main.active_ai', broken)
+    quiet = TestClient(app, raise_server_exceptions=False)
+    assert_error(quiet.get('/api/v1/health'), 500, 'INTERNAL_ERROR')
+
+
+@needs_cobc
+def test_python_errors_say_where():
+    from app.runners.python import run_python
+
+    code = 'def run(records):\n    x = {}\n    return [x["missing"] for r in records]\n'
+    run = run_python(code, SAMPLE / 'input.txt', settings)
+    assert run.error is not None
+    assert run.error.startswith("KeyError: 'missing' (line 3")
