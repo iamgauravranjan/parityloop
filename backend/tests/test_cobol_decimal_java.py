@@ -138,6 +138,9 @@ def test_helper_semantics(tmp_path):
     assert 'DIV_TRUNC=-3.33' in lines
     assert 'PARSE_MINUS_TRAIL=-123.45' in lines
     assert lines.count('PARSE_POS_OVERPUNCH=123.45') == 1
+    assert 'PARSE_POS_OVERPUNCH=' + str(cd.parse_display('001234E', 7, 2, signed=True)) in lines
+    assert 'PARSE_NEG_OVERPUNCH=' + str(cd.parse_display('001234N', 7, 2, signed=True)) in lines
+    assert 'NEG=' + str(cd.parse_display('001234u', 7, 2, signed=True)) in lines
     assert 'NEG_ZERO_TRAIL=' + cd.format_edited(Decimal('-0.004'), '9(7).99-') in lines
     assert 'MOVE_UNSIGNED=' + str(cd.move(Decimal('-12.345'), 5, 2, signed=False)) in lines
     assert 'MOVE_OVERFLOW=' + str(cd.move(Decimal('123456.7'), 3, 1)) in lines
