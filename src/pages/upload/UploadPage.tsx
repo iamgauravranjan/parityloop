@@ -36,7 +36,7 @@ function formatSize(bytes: number): string {
 }
 
 const pipeline: Array<{ icon: IconName; title: string; text: string }> = [
-  { icon: 'search', title: 'Analyze', text: 'Gemini extracts business rules and flags COBOL traps.' },
+  { icon: 'search', title: 'Analyze', text: 'Gemini extracts the rules. A scanner finds the COBOL traps and the records that hit them.' },
   { icon: 'code', title: 'Translate', text: 'Gemini writes Python with exact COBOL decimal semantics.' },
   { icon: 'scale', title: 'Compare', text: 'COBOL, Python and Java run every record; each field is compared exactly.' },
   { icon: 'repair', title: 'Repair', text: 'Failures are shrunk to minimal cases and fed back until they match.' },
@@ -199,14 +199,14 @@ export default function UploadPage() {
             Verified AI modernization of legacy code
           </span>
           <p className="mt-5 text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl">
-            Move COBOL to Python and Java.{' '}
+            We know where COBOL hides money bugs.{' '}
             <span className="bg-gradient-to-r from-indigo-300 via-violet-300 to-fuchsia-300 bg-clip-text text-transparent">
-              Prove it on every record.
+              We test those spots first.
             </span>
           </p>
           <p className="mt-4 max-w-2xl text-lg text-slate-300">
-            Gemini ports your banking logic, GnuCOBOL runs the original, and ParityLoop compares every
-            output field as an exact decimal, repairing the port until the two agree.
+            Gemini ports your COBOL to Python and Java. ParityLoop finds the lines where ports lose money, proves
+            which records trigger them, and repairs the port until every tested output matches.
           </p>
         </div>
         <ol className="relative mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

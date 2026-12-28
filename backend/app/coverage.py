@@ -26,6 +26,7 @@ from .cobol_source import DataItem, InputFile, code_lines
 from .config import Settings
 from .errors import ApiError
 from .runners.cobol import CobolProgram
+from .traps import Probe, TrapScanner
 
 MAX_MEASURED = 500  # of the uploaded records; the report says so when there are more
 MAX_GENERATED = 150
@@ -62,6 +63,8 @@ class TestPlan:
     expected: list[str] = field(default_factory=list)
     generated: list[RecordTrace] = field(default_factory=list)
     boundaries: list[Boundary] = field(default_factory=list)
+    tried: list[str] = field(default_factory=list)  # inputs the COBOL accepted while searching
+    traps: list[Probe] = field(default_factory=list)
     note: str | None = None
 
 
@@ -328,7 +331,6 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
     ]
     if not flow.decisions:
         plan.note = 'This program has no IF or EVALUATE, so there are no branches to cover.'
-        return plan
     fields = _fields(source, tracer.program.file, records)
     if not fields:
         plan.note = 'No test inputs were generated, because the input record layout could not be read.'
@@ -340,6 +342,7 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
     search.seen.update(zip(sample, uploaded, strict=True))
     chosen = search.branch_inputs(branch_hits(uploaded), rng)
     pairs = search.boundary_pair([(b.decision, b.branch) for b in plan.boundaries])
+    plan.tried = [r for r in search.seen if r not in set(sample)]
     ordered = list(dict.fromkeys([r for pair in pairs.values() for r in pair] + chosen))[:MAX_GENERATED]
     if not ordered:
         return plan
@@ -360,6 +363,23 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
             if reached and sides[0] != sides[1]:
                 b.records = (low + 1, high + 1)
     return plan
+
+
+def scan_traps(plan: TestPlan, source: str, records: list[str], expected: list[str], settings: Settings) -> None:
+    """Measures which records trigger each COBOL trap, and adds an input for each trap no record triggers."""
+    scanner = TrapScanner(source, plan.flow, settings)
+    scanner.scan_uploaded(records, expected)
+    extra = [r for r in scanner.inputs_for_quiet_traps(plan.tried) if r not in plan.records]
+    if extra:
+        tests = plan.records + extra
+        try:
+            lines, traces = Tracer(source, plan.flow, settings).run(tests)
+            plan.records, plan.expected, plan.generated = tests, lines, traces
+        except ApiError:
+            pass  # keep the tests that already work
+    if plan.records:
+        scanner.scan_generated(plan.records, plan.expected)
+    plan.traps = scanner.probes
 
 
 def _bases(records: list[str], traces: list[RecordTrace]) -> list[str]:

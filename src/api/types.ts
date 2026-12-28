@@ -386,7 +386,48 @@ export interface components {
             /** @enum {string} */
             status: "passed" | "failed" | "not_found";
         };
+        TrapCheck: {
+            line: number;
+            type: string;
+            /** @enum {string} */
+            severity: "low" | "medium" | "high";
+            /** @description The COBOL line as written */
+            code: string;
+            cobol_does: string;
+            /** @description What a straightforward port does instead */
+            naive_does: string;
+            /**
+             * @description The AI analysis
+             * @enum {string}
+             */
+            found_by: "analysis" | "scan" | "both";
+            /** @description True when a copy of the COBOL without this behaviour was run */
+            measured: boolean;
+            /** @description Tested records that ran this line */
+            hit_records: number;
+            /** @description Uploaded records whose output changes when the trap is missed */
+            uploaded_records: number;
+            /** @description The same for the generated tests */
+            generated_records: number;
+            /** @description Of those */
+            failed_records: number;
+            /** @description Of those */
+            first_attempt_failed: number;
+            /** @enum {string} */
+            status: "passed" | "failed" | "not_triggered" | "not_tested";
+            example: {
+                /** @enum {string} */
+                source: "uploaded" | "generated";
+                record: number;
+                input: string;
+                /** @description What the COBOL printed */
+                cobol: string;
+                /** @description What the same program prints when this trap is ignored */
+                missed: string;
+            } | null;
+        };
         LogicReport: {
+            traps: components["schemas"]["TrapCheck"][];
             rules: components["schemas"]["RuleCheck"][];
             branches_total: number;
             branches_covered: number;

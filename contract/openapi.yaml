@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.4.0
+  version: 1.5.0
 servers:
   - url: http://localhost:8000
 paths:
@@ -237,10 +237,39 @@ components:
         records: { type: array, items: { type: integer }, description: The two generated records on either side }
         inputs: { type: array, items: { type: string } }
         status: { type: string, enum: [passed, failed, not_found] }
+    TrapCheck:
+      type: object
+      required: [line, type, severity, code, cobol_does, naive_does, found_by, measured, hit_records, uploaded_records, generated_records, failed_records, first_attempt_failed, status, example]
+      properties:
+        line: { type: integer }
+        type: { type: string }
+        severity: { type: string, enum: [low, medium, high] }
+        code: { type: string, description: The COBOL line as written }
+        cobol_does: { type: string }
+        naive_does: { type: string, description: What a straightforward port does instead }
+        found_by: { type: string, enum: [analysis, scan, both], description: The AI analysis, the COBOL scanner, or both }
+        measured: { type: boolean, description: True when a copy of the COBOL without this behaviour was run }
+        hit_records: { type: integer, description: Tested records that ran this line }
+        uploaded_records: { type: integer, description: Uploaded records whose output changes when the trap is missed }
+        generated_records: { type: integer, description: The same for the generated tests }
+        failed_records: { type: integer, description: Of those, records the final Python got wrong }
+        first_attempt_failed: { type: integer, description: Of those, records the first Python got wrong }
+        status: { type: string, enum: [passed, failed, not_triggered, not_tested] }
+        example:
+          nullable: true
+          type: object
+          required: [source, record, input, cobol, missed]
+          properties:
+            source: { type: string, enum: [uploaded, generated] }
+            record: { type: integer }
+            input: { type: string }
+            cobol: { type: string, description: What the COBOL printed }
+            missed: { type: string, description: What the same program prints when this trap is ignored }
     LogicReport:
       type: object
-      required: [rules, branches_total, branches_covered, branches, boundaries, generated, note]
+      required: [traps, rules, branches_total, branches_covered, branches, boundaries, generated, note]
       properties:
+        traps: { type: array, items: { $ref: "#/components/schemas/TrapCheck" } }
         rules: { type: array, items: { $ref: "#/components/schemas/RuleCheck" } }
         branches_total: { type: integer }
         branches_covered: { type: integer }

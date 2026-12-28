@@ -30,6 +30,12 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(outputs.getByText('Java matches 200 of 200')).toBeVisible()
   await expect(outputs.getByTestId('java-output').first()).toBeVisible()
 
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Traps' }).click()
+  const trap = page.getByTestId('trap-card').first()
+  await expect(trap).toContainText('final Python passed on')
+  await expect(trap).toContainText('The first Python got')
+  await expect(trap.getByTestId('trap-example')).toContainText('If the trap is missed')
+
   await page.getByRole('navigation').first().getByRole('link', { name: 'Logic' }).click()
   await expect(page.getByText('6 of 6')).toBeVisible()
   await expect(page.getByTestId('logic-rule-r1')).toContainText('passed on')

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import CodePanel from '../../components/CodePanel'
 import DecisionButtons from '../../components/DecisionButtons'
 import { Icon } from '../../components/icons'
@@ -184,7 +184,12 @@ function ReviewContent({ job }: { job: Job }) {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Traps</h2>
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold">Traps</h2>
+            <Link to={`/jobs/${job.job_id}/traps`} className="text-sm font-semibold text-indigo-600 hover:underline">
+              Open the scanner
+            </Link>
+          </div>
           {traps.length === 0 ? (
             <p className="text-sm text-slate-500">No traps detected.</p>
           ) : (

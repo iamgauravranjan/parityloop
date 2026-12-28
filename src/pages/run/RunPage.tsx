@@ -194,6 +194,7 @@ function Stats({ job }: { job: Job }) {
 }
 
 const resultLinks: Array<{ to: string; title: string; text: string; icon: IconName }> = [
+  { to: 'traps', title: 'COBOL trap scanner', text: 'Where this COBOL hides money bugs, and whether the port passed there.', icon: 'alert' },
   { to: 'code', title: 'Code and outputs', text: 'The COBOL, its Python and Java versions, and what each one printed.', icon: 'code' },
   { to: 'logic', title: 'Logic match', text: 'Each rule mapped to both programs, branches exercised and boundary tests.', icon: 'layers' },
   { to: 'review', title: 'Review', text: 'Rules, traps and side-by-side code. Accept, edit or reject.', icon: 'user' },

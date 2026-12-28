@@ -12,16 +12,21 @@ import re
 from collections.abc import Iterable
 from decimal import Decimal
 
-from .ai.interface import Rule
+from .ai.interface import Rule, Trap
 from .cobol_flow import Flow
 from .coverage import RecordTrace, TestPlan, branch_hits
-from .models import BoundaryCheck, BranchCheck, LogicReport, RuleCheck, RunOutputs
+from .models import BoundaryCheck, BranchCheck, LogicReport, RuleCheck, RunOutputs, TrapCheck, TrapExample
 from .outputs import build_outputs
 from .parity import Comparison
 from .runners.port import PortRun
+from .traps import EXPLAIN, UNKNOWN, Probe, family, match
 
 COMMON = {Decimal(0), Decimal(1), Decimal(2), Decimal(100)}
 MAX_PYTHON_LINES = 6
+
+
+# Record number -> wrong output fields, for the uploaded and for the generated records.
+Wrong = tuple[dict[int, set[str]], dict[int, set[str]]]
 
 
 def failing_fields(comparison: Comparison) -> dict[int, set[str]]:
@@ -58,6 +63,66 @@ def check_rule(
         failed_records=failed,
         status='not_tested' if not ran else 'failed' if failed else 'passed',
     )
+
+
+def check_traps(
+    plan: TestPlan, traps: list[Trap], source: str, uploaded: list[tuple[str, str]], final: Wrong, first: Wrong
+) -> list[TrapCheck]:
+    """The AI's traps plus the scanner's own finds, each judged on the records that trigger it."""
+    matched = [(t, match(t, plan.traps)) for t in traps]
+    used = [p for _, p in matched if p]
+    rows: list[tuple[Trap, Probe | None, str]] = [(t, p, 'both' if p else 'analysis') for t, p in matched]
+    rows += [(p.as_trap(), p, 'scan') for p in plan.traps if p.triggered and not any(p is u for u in used)]
+    code = source.split('\n')
+    checks = []
+    for trap, probe, found_by in rows:
+        lines = {trap.line}
+        name = plan.flow.declared.get(trap.line)
+        if name:  # a field declaration is "run" by the statements that use the field
+            lines |= {s.line for s in plan.flow.statements if name in s.sources | s.targets}
+        hits = [
+            {n for n, t in enumerate(traces, start=1) if _runs_line(plan.flow, t, lines)}
+            for traces in (plan.uploaded, plan.generated)
+        ]
+        judged = [probe.uploaded, probe.generated] if probe else hits
+        fields = {*plan.flow.fields_for([probe.line if probe else trap.line]), '_'}
+
+        def failed(wrong: Wrong, judged=judged, fields=fields) -> int:
+            return sum(
+                bool(w.get(n, set()) & fields) for w, records in zip(wrong, judged, strict=True) for n in records
+            )
+
+        total = sum(map(len, judged))
+        bad = failed(final)
+        does, naive = EXPLAIN.get(family(trap.type), UNKNOWN)
+        example = None
+        if probe and probe.example and probe.missed is not None:
+            where, number = probe.example
+            rows_of = uploaded if where == 'uploaded' else list(zip(plan.records, plan.expected, strict=True))
+            record, cobol = rows_of[number - 1]
+            example = TrapExample(source=where, record=number, input=record, cobol=cobol, missed=probe.missed)  # type: ignore[arg-type]
+        checks.append(
+            TrapCheck(
+                line=trap.line,
+                type=trap.type,
+                severity=trap.severity,
+                code=' '.join(code[trap.line - 1][:72].split()) if 0 < trap.line <= len(code) else '',
+                cobol_does=does,
+                naive_does=naive,
+                found_by=found_by,  # type: ignore[arg-type]
+                measured=probe is not None,
+                hit_records=sum(map(len, hits)),
+                uploaded_records=len(probe.uploaded) if probe else 0,
+                generated_records=len(probe.generated) if probe else 0,
+                failed_records=bad,
+                first_attempt_failed=failed(first),
+                status='failed' if bad else 'passed' if total else 'not_triggered' if probe else 'not_tested',
+                example=example,
+            )
+        )
+    order = {'failed': 0, 'passed': 1, 'not_triggered': 2, 'not_tested': 3}
+    severity = {'high': 0, 'medium': 1, 'low': 2}
+    return sorted(checks, key=lambda c: (order[c.status], not c.measured, severity[c.severity], c.line))
 
 
 def _numbers(texts: Iterable[str]) -> set[Decimal]:
@@ -134,9 +199,13 @@ def build_report(
     generated: Comparison | None,
     python: PortRun | None,
     java: PortRun | None = None,
+    traps: list[Trap] | None = None,
+    first: tuple[Comparison, Comparison | None] | None = None,
+    records: list[tuple[str, str]] | None = None,
 ) -> LogicReport:
     wrong = failing_fields(uploaded)
     wrong_generated = failing_fields(generated) if generated else {}
+    first_wrong = (failing_fields(first[0]), failing_fields(first[1]) if first[1] else {}) if first else ({}, {})
     tested = [(t, wrong.get(n, set())) for n, t in enumerate(plan.uploaded, start=1)]
     tested += [(t, wrong_generated.get(n, set())) for n, t in enumerate(plan.generated, start=1)]
     decisions = plan.flow.decisions
@@ -171,6 +240,7 @@ def build_report(
             )
         )
     return LogicReport(
+        traps=check_traps(plan, traps or [], source, records or [], (wrong, wrong_generated), first_wrong),
         rules=[check_rule(r, plan.flow, tested, python_code, source) for r in rules],
         branches_total=sum(b.measurable for b in branches),
         branches_covered=sum(b.covered for b in branches),

@@ -96,7 +96,34 @@ export const boundaryCheckSchema = z.object({
   status: z.enum(['passed', 'failed', 'not_found']),
 })
 
+export const trapCheckSchema = z.object({
+  line: z.number().int(),
+  type: z.string(),
+  severity: z.enum(['low', 'medium', 'high']),
+  code: z.string(),
+  cobol_does: z.string(),
+  naive_does: z.string(),
+  found_by: z.enum(['analysis', 'scan', 'both']),
+  measured: z.boolean(),
+  hit_records: z.number().int(),
+  uploaded_records: z.number().int(),
+  generated_records: z.number().int(),
+  failed_records: z.number().int(),
+  first_attempt_failed: z.number().int(),
+  status: z.enum(['passed', 'failed', 'not_triggered', 'not_tested']),
+  example: z
+    .object({
+      source: z.enum(['uploaded', 'generated']),
+      record: z.number().int(),
+      input: z.string(),
+      cobol: z.string(),
+      missed: z.string(),
+    })
+    .nullable(),
+})
+
 export const logicReportSchema = z.object({
+  traps: z.array(trapCheckSchema),
   rules: z.array(ruleCheckSchema),
   branches_total: z.number().int(),
   branches_covered: z.number().int(),
@@ -183,6 +210,7 @@ export type RunOutputs = z.infer<typeof runOutputsSchema>
 export type RuleCheck = z.infer<typeof ruleCheckSchema>
 export type BranchCheck = z.infer<typeof branchCheckSchema>
 export type BoundaryCheck = z.infer<typeof boundaryCheckSchema>
+export type TrapCheck = z.infer<typeof trapCheckSchema>
 export type LogicReport = z.infer<typeof logicReportSchema>
 export type Attempt = z.infer<typeof attemptSchema>
 export type JavaPort = z.infer<typeof javaPortSchema>

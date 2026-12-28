@@ -1,20 +1,176 @@
 {
+  "traps": [
+    {
+      "line": 9,
+      "type": "ROUNDED",
+      "severity": "high",
+      "code": "COMPUTE INTEREST ROUNDED = BALANCE * RATE / 12.",
+      "cobol_does": "Rounds half away from zero, on the exact decimal value.",
+      "naive_does": "Truncates, or uses round(), which rounds half to even on a binary float. The last digit is off.",
+      "found_by": "both",
+      "measured": true,
+      "hit_records": 502,
+      "generated_records": 1,
+      "uploaded_records": 61,
+      "failed_records": 2,
+      "first_attempt_failed": 40,
+      "status": "failed",
+      "example": {
+        "source": "uploaded",
+        "record": 12,
+        "input": "ACCT00010000123000",
+        "cobol": "account=ACCT;interest=10.25",
+        "missed": "account=ACCT;interest=10.24"
+      }
+    },
+    {
+      "line": 9,
+      "type": "SIZE OVERFLOW",
+      "severity": "medium",
+      "code": "COMPUTE INTEREST ROUNDED = BALANCE * RATE / 12.",
+      "cobol_does": "The field is too small for some results. COBOL silently drops the leading digits and carries on.",
+      "naive_does": "Keeps the full number, because Python and Java numbers have no fixed size.",
+      "found_by": "scan",
+      "measured": true,
+      "hit_records": 502,
+      "generated_records": 1,
+      "uploaded_records": 0,
+      "failed_records": 0,
+      "first_attempt_failed": 1,
+      "status": "passed",
+      "example": {
+        "source": "generated",
+        "record": 2,
+        "input": "ACCT99999999999999",
+        "cobol": "account=ACCT;interest=3333.25",
+        "missed": "account=ACCT;interest=83333333.25"
+      }
+    },
+    {
+      "line": 5,
+      "type": "COMP-3",
+      "severity": "medium",
+      "code": "01 BALANCE PIC S9(7)V99 COMP-3.",
+      "cobol_does": "Stores the number as packed decimal with exactly the digits its PIC allows.",
+      "naive_does": "Uses a float or an unlimited number, which keeps digits COBOL would have cut.",
+      "found_by": "analysis",
+      "measured": false,
+      "hit_records": 0,
+      "uploaded_records": 0,
+      "generated_records": 0,
+      "failed_records": 0,
+      "first_attempt_failed": 0,
+      "status": "not_tested",
+      "example": null
+    }
+  ],
   "rules": [
-    { "id": "r1", "cobol_lines": [9], "fields": ["interest"], "python_lines": [4], "python_function": "interest", "records": 502, "failed_records": 4, "status": "failed" },
-    { "id": "r2", "cobol_lines": [9], "fields": ["interest"], "python_lines": [4], "python_function": "interest", "records": 502, "failed_records": 4, "status": "failed" },
-    { "id": "r3", "cobol_lines": [5], "fields": [], "python_lines": [], "python_function": null, "records": 0, "failed_records": 0, "status": "not_tested" }
+    {
+      "id": "r1",
+      "cobol_lines": [
+        9
+      ],
+      "fields": [
+        "interest"
+      ],
+      "python_lines": [
+        4
+      ],
+      "python_function": "interest",
+      "records": 502,
+      "failed_records": 4,
+      "status": "failed"
+    },
+    {
+      "id": "r2",
+      "cobol_lines": [
+        9
+      ],
+      "fields": [
+        "interest"
+      ],
+      "python_lines": [
+        4
+      ],
+      "python_function": "interest",
+      "records": 502,
+      "failed_records": 4,
+      "status": "failed"
+    },
+    {
+      "id": "r3",
+      "cobol_lines": [
+        5
+      ],
+      "fields": [],
+      "python_lines": [],
+      "python_function": null,
+      "records": 0,
+      "failed_records": 0,
+      "status": "not_tested"
+    }
   ],
   "branches_total": 4,
   "branches_covered": 3,
   "branches": [
-    { "line": 9, "condition": "IF BALANCE > 100000", "label": "true", "measurable": true, "covered": true, "uploaded_records": 120, "generated_records": 1 },
-    { "line": 9, "condition": "IF BALANCE > 100000", "label": "false (no ELSE)", "measurable": true, "covered": true, "uploaded_records": 380, "generated_records": 1 },
-    { "line": 10, "condition": "IF RATE = 0", "label": "true", "measurable": true, "covered": false, "uploaded_records": 0, "generated_records": 0 },
-    { "line": 10, "condition": "IF RATE = 0", "label": "false (no ELSE)", "measurable": true, "covered": true, "uploaded_records": 500, "generated_records": 2 }
+    {
+      "line": 9,
+      "condition": "IF BALANCE > 100000",
+      "label": "true",
+      "measurable": true,
+      "covered": true,
+      "uploaded_records": 120,
+      "generated_records": 1
+    },
+    {
+      "line": 9,
+      "condition": "IF BALANCE > 100000",
+      "label": "false (no ELSE)",
+      "measurable": true,
+      "covered": true,
+      "uploaded_records": 380,
+      "generated_records": 1
+    },
+    {
+      "line": 10,
+      "condition": "IF RATE = 0",
+      "label": "true",
+      "measurable": true,
+      "covered": false,
+      "uploaded_records": 0,
+      "generated_records": 0
+    },
+    {
+      "line": 10,
+      "condition": "IF RATE = 0",
+      "label": "false (no ELSE)",
+      "measurable": true,
+      "covered": true,
+      "uploaded_records": 500,
+      "generated_records": 2
+    }
   ],
   "boundaries": [
-    { "line": 9, "condition": "IF BALANCE > 100000", "records": [1, 2], "inputs": ["ACCT00010000000500", "ACCT00010000001500"], "status": "failed" },
-    { "line": 10, "condition": "IF RATE = 0", "records": [], "inputs": [], "status": "not_found" }
+    {
+      "line": 9,
+      "condition": "IF BALANCE > 100000",
+      "records": [
+        1,
+        2
+      ],
+      "inputs": [
+        "ACCT00010000000500",
+        "ACCT00010000001500"
+      ],
+      "status": "failed"
+    },
+    {
+      "line": 10,
+      "condition": "IF RATE = 0",
+      "records": [],
+      "inputs": [],
+      "status": "not_found"
+    }
   ],
   "generated": {
     "records": 2,
@@ -23,8 +179,30 @@
     "java_matched": 2,
     "java_error": null,
     "rows": [
-      { "record": 1, "input": "ACCT00010000000500", "cobol": "account=ACCT;interest=416.67", "python": "account=ACCT;interest=416.67", "match": true, "diff_fields": [], "java": "account=ACCT;interest=416.67", "java_match": true, "java_diff_fields": [] },
-      { "record": 2, "input": "ACCT00010000001500", "cobol": "account=ACCT;interest=1250.01", "python": "account=ACCT;interest=1250.00", "match": false, "diff_fields": ["interest"], "java": "account=ACCT;interest=1250.01", "java_match": true, "java_diff_fields": [] }
+      {
+        "record": 1,
+        "input": "ACCT00010000000500",
+        "cobol": "account=ACCT;interest=416.67",
+        "python": "account=ACCT;interest=416.67",
+        "match": true,
+        "diff_fields": [],
+        "java": "account=ACCT;interest=416.67",
+        "java_match": true,
+        "java_diff_fields": []
+      },
+      {
+        "record": 2,
+        "input": "ACCT00010000001500",
+        "cobol": "account=ACCT;interest=1250.01",
+        "python": "account=ACCT;interest=1250.00",
+        "match": false,
+        "diff_fields": [
+          "interest"
+        ],
+        "java": "account=ACCT;interest=1250.01",
+        "java_match": true,
+        "java_diff_fields": []
+      }
     ]
   },
   "note": null

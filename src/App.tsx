@@ -1,5 +1,6 @@
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import TrapsPage from './pages/traps/TrapsPage'
 import UploadPage from './pages/upload/UploadPage'
 import RunPage from './pages/run/RunPage'
 import CodePage from './pages/code/CodePage'
@@ -18,6 +19,7 @@ export default function App() {
           <Route path="/" element={<UploadPage />} />
           <Route path="/jobs/:jobId" element={<RunPage />} />
           <Route path="/jobs/:jobId/code" element={<CodePage />} />
+          <Route path="/jobs/:jobId/traps" element={<TrapsPage />} />
           <Route path="/jobs/:jobId/logic" element={<LogicPage />} />
           <Route path="/jobs/:jobId/review" element={<ReviewPage />} />
           <Route path="/jobs/:jobId/parity" element={<ParityPage />} />

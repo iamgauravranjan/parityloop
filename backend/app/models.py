@@ -99,7 +99,36 @@ class BoundaryCheck(BaseModel):
     status: Literal['passed', 'failed', 'not_found']
 
 
+class TrapExample(BaseModel):
+    source: Literal['uploaded', 'generated']
+    record: int
+    input: str
+    cobol: str  # what the COBOL printed
+    missed: str  # what the same program prints when this trap is ignored
+
+
+class TrapCheck(BaseModel):
+    """One place where COBOL hides a money bug, and whether the port got it right."""
+
+    line: int
+    type: str
+    severity: Literal['low', 'medium', 'high']
+    code: str
+    cobol_does: str
+    naive_does: str
+    found_by: Literal['analysis', 'scan', 'both']
+    measured: bool  # True when a copy of the COBOL without this behaviour was run
+    hit_records: int  # tested records that ran this line
+    uploaded_records: int  # uploaded records whose output changes when the trap is missed
+    generated_records: int
+    failed_records: int  # triggering records (or hits, when not measured) the final Python got wrong
+    first_attempt_failed: int  # the same for the first, unrepaired Python
+    status: Literal['passed', 'failed', 'not_triggered', 'not_tested']
+    example: TrapExample | None
+
+
 class LogicReport(BaseModel):
+    traps: list[TrapCheck] = []
     rules: list[RuleCheck]
     branches_total: int
     branches_covered: int

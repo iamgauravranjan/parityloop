@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
 from .ai.interface import AIError, Analysis, Modernizer
 from .config import Settings
-from .coverage import TestPlan, build_plan
+from .coverage import TestPlan, build_plan, scan_traps
 from .errors import ApiError
 from .logic import build_report
 from .models import ApiErrorBody, Attempt, ErrorDetail, JavaPort, Job, Rule, Trap
@@ -21,6 +21,7 @@ from .runners.port import PortRun, Target, run_port
 from .runs import RunFiles, run_files
 from .shrink import as_failures, shrink_failures
 from .store import JobStore
+from .traps import Probe, traps_first, with_scanned
 
 log = logging.getLogger('parityloop.pipeline')
 
@@ -37,6 +38,7 @@ class LoopResult:
     final_run: PortRun  # what the last attempt printed
     generated: Comparison | None = None  # the last attempt on the generated tests
     generated_run: PortRun | None = None
+    first: tuple[Comparison, Comparison | None] | None = None  # the unrepaired port: uploaded, generated
 
 
 @dataclass
@@ -66,11 +68,13 @@ def repair_loop(
     target: Target = 'python',
     analysis: Analysis | None = None,
     tests: GeneratedTests | None = None,
+    probes: list[Probe] | None = None,
 ) -> LoopResult:
     """Runs translate, then repair until the outputs match or attempts run out.
 
     Pass `analysis` to reuse one that is already paid for; its cost is then not counted again.
     With `tests`, an attempt must also match on the generated branch and boundary inputs.
+    With `probes`, the traps they found are named in the prompts and their records are repaired first.
     """
     started = time.monotonic()
     if analysis is None:
@@ -79,11 +83,14 @@ def repair_loop(
     else:
         analysis_tokens, analysis_cost = 0, Decimal(0)
     tokens, cost = analysis_tokens, analysis_cost
+    probes = probes or []
+    known = replace(analysis, traps=with_scanned(analysis.traps, probes))
+    first: tuple[Comparison, Comparison | None] | None = None
     attempts: list[Attempt] = []
     if target == 'java':
-        translation = modernizer.translate_java(source, analysis)
+        translation = modernizer.translate_java(source, known)
     else:
-        translation = modernizer.translate(source, analysis)
+        translation = modernizer.translate(source, known)
     code = translation.java_code or '' if target == 'java' else translation.python_code
     compile_error: str | None = None
     generated: Comparison | None = None
@@ -96,10 +103,10 @@ def repair_loop(
             failing += generated.mismatches[: 20 - len(failing)] if generated else []
             if target == 'java':
                 failing = [] if compile_error else failing
-                translation = modernizer.repair_java(source, analysis, code, failing, compile_error)
+                translation = modernizer.repair_java(source, known, code, failing, compile_error)
                 code = translation.java_code or ''
             else:
-                translation = modernizer.repair(source, analysis, code, failing)
+                translation = modernizer.repair(source, known, code, failing)
                 code = translation.python_code
         run_started = time.monotonic()
         compile_error = None
@@ -112,6 +119,7 @@ def repair_loop(
             run = PortRun([], compile_error)
         run_seconds = time.monotonic() - run_started
         comparison = compare(records, expected, run.lines, run.error)
+        comparison.mismatches = traps_first(comparison.mismatches, [p.uploaded for p in probes])
         if not comparison.passed and run.error is None:
             add_shrunk(comparison, source, code, analysis, settings, target)
         if tests:
@@ -119,6 +127,8 @@ def repair_loop(
                 PortRun([], compile_error) if compile_error else run_port(code, tests.path, settings, target)
             )
             generated = compare(tests.records, tests.expected, generated_run.lines, generated_run.error)
+            generated.mismatches = traps_first(generated.mismatches, [p.generated for p in probes])
+        first = first or (comparison, generated)
         passed = comparison.passed and (generated is None or generated.passed)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
@@ -138,7 +148,7 @@ def repair_loop(
             break
     assert comparison is not None
     seconds = time.monotonic() - started
-    return LoopResult(analysis, attempts, code, comparison, seconds, tokens, cost, run, generated, generated_run)
+    return LoopResult(analysis, attempts, code, comparison, seconds, tokens, cost, run, generated, generated_run, first)
 
 
 def add_shrunk(
@@ -173,17 +183,27 @@ def to_error(exc: Exception) -> ApiErrorBody:
     )
 
 
-def make_plan(source: str, records: list[str], settings: Settings) -> TestPlan | None:
+def make_plan(source: str, records: list[str], expected: list[str], settings: Settings) -> TestPlan | None:
     """Coverage is extra evidence: when it cannot be measured, the run goes on without it."""
     try:
-        return build_plan(source, records, settings)
+        plan = build_plan(source, records, settings)
     except Exception as exc:  # noqa: BLE001
         log.warning('No branch coverage for this program: %s', exc)
         return None
+    try:
+        scan_traps(plan, source, records, expected, settings)
+    except Exception as exc:  # noqa: BLE001
+        log.warning('The trap scan did not finish: %s', exc)
+    return plan
 
 
 def save_logic(
-    files: RunFiles, plan: TestPlan | None, source: str, python: LoopResult, java: PortRun | None = None
+    files: RunFiles,
+    plan: TestPlan | None,
+    source: str,
+    python: LoopResult,
+    tested: list[tuple[str, str]],
+    java: PortRun | None = None,
 ) -> None:
     if plan is None:
         return
@@ -197,6 +217,9 @@ def save_logic(
             python.generated,
             python.generated_run,
             java,
+            python.analysis.traps,
+            python.first,
+            tested,
         )
     )
 
@@ -220,7 +243,7 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             )
         files.save_expected(expected)
 
-        plan = make_plan(source, records, settings)
+        plan = make_plan(source, records, expected, settings)
         tests = None
         if plan and plan.records:
             files.save_generated(plan.records)
@@ -242,10 +265,11 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             settings.max_attempts,
             show_progress,
             tests=tests,
+            probes=plan.traps if plan else None,
         )
 
         files.save_outputs(build_outputs(records, expected, result.final_run.lines, result.final_run.error))
-        save_logic(files, plan, source, result)
+        save_logic(files, plan, source, result, list(zip(records, expected, strict=True)))
 
         def finish(job: Job) -> None:
             job.status = 'done'
@@ -311,11 +335,12 @@ def port_to_java(
             target='java',
             analysis=python.analysis,
             tests=tests,
+            probes=plan.traps if plan else None,
         )
         files.save_outputs(
             build_outputs(records, expected, python.final_run.lines, python.final_run.error, result.final_run)
         )
-        save_logic(files, plan, source, python, result.generated_run)
+        save_logic(files, plan, source, python, list(zip(records, expected, strict=True)), result.generated_run)
         save(
             status=result.attempts[-1].status,
             java_code=result.final_code,
