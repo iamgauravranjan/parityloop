@@ -71,6 +71,7 @@ class DataItem:
     pic: str
     signed: bool = False
     separate: bool = False
+    leading: bool = False
     overlaid: bool = False  # part of a REDEFINES, so its bytes have more than one meaning
 
     @property
@@ -133,6 +134,7 @@ def _layout(entries: list[str]) -> tuple[int, list[DataItem]]:
                 'times': int(occurs.group(1)) if occurs else 1,
                 'redefines': redefined.group(1) if redefined else None,
                 'separate': 'SEPARATE' in clean,
+                'leading': 'LEADING' in clean,
             }
         )
 
@@ -175,6 +177,7 @@ def _layout(entries: list[str]) -> tuple[int, list[DataItem]]:
                         entry['pic'],
                         'S' in entry['pic'],
                         entry['separate'],
+                        entry['leading'],
                         overlaid,
                     )
                 )

@@ -12,7 +12,7 @@ from ..config import Settings
 from ..errors import ApiError
 
 
-def compile_program(source: str, settings: Settings) -> Path:
+def compile_program(source: str, settings: Settings, trace: bool = False) -> Path:
     """Compiles once per distinct source (cached by hash). Raises COMPILE_ERROR on failure."""
     if not settings.cobc:
         raise ApiError(
@@ -20,7 +20,7 @@ def compile_program(source: str, settings: Settings) -> Path:
             'GnuCOBOL (cobc) is not installed on the server, so the COBOL cannot be run.',
         )
     digest = hashlib.sha256(source.encode('utf-8')).hexdigest()[:16]
-    build = settings.work_dir / 'build' / digest
+    build = settings.work_dir / 'build' / (digest + ('-trace' if trace else ''))
     exe = build / 'program.exe'
     if exe.exists():
         return exe
@@ -29,7 +29,7 @@ def compile_program(source: str, settings: Settings) -> Path:
     src.write_text(source, encoding='utf-8', newline='\n')
     try:
         result = subprocess.run(
-            [settings.cobc, '-x', '-o', str(exe), str(src)],
+            [settings.cobc, '-x', *(['-ftraceall'] if trace else []), '-o', str(exe), str(src)],
             capture_output=True,
             text=True,
             timeout=settings.compile_timeout,
@@ -50,12 +50,12 @@ def compile_program(source: str, settings: Settings) -> Path:
 class CobolProgram:
     """A compiled program plus how it reads its input file."""
 
-    def __init__(self, source: str, settings: Settings) -> None:
+    def __init__(self, source: str, settings: Settings, trace: bool = False) -> None:
         self.file = read_input_file(source)
-        self.exe = compile_program(source, settings)
+        self.exe = compile_program(source, settings, trace)
         self.settings = settings
 
-    def run(self, input_path: Path) -> list[str]:
+    def run(self, input_path: Path, trace_to: Path | None = None) -> list[str]:
         data = input_path.read_bytes()
         if not self.file.line_sequential:
             data = data.replace(b'\n', b'')  # record sequential files have no line ends
@@ -64,10 +64,12 @@ class CobolProgram:
         with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
             path = Path(tmp) / self.file.assign
             path.write_bytes(data)
-            return run_program(self.exe, path, self.settings, self.file)
+            return run_program(self.exe, path, self.settings, self.file, trace_to)
 
 
-def run_program(exe: Path, input_path: Path, settings: Settings, file: InputFile | None = None) -> list[str]:
+def run_program(
+    exe: Path, input_path: Path, settings: Settings, file: InputFile | None = None, trace_to: Path | None = None
+) -> list[str]:
     """Runs the compiled program with its input file name pointing at the records; returns stdout lines."""
     env = settings.cobol_env()
     input_path = input_path.resolve()  # the program runs in another folder
@@ -75,6 +77,8 @@ def run_program(exe: Path, input_path: Path, settings: Settings, file: InputFile
     for name in (f'DD_{assign}', f'dd_{assign}'):
         env[name] = str(input_path)
     env.setdefault(assign, str(input_path))  # never replace a real variable such as PATH
+    if trace_to is not None:  # one 'line|statement' per executed statement
+        env |= {'COB_SET_TRACE': 'Y', 'COB_TRACE_FILE': str(trace_to.resolve()), 'COB_TRACE_FORMAT': '%L|%S'}
     try:
         result = subprocess.run(
             [str(exe)],
