@@ -55,10 +55,10 @@ export default function CodePanel({
         { token: 'number', foreground: 'fcd34d' },
       ],
       colors: {
-        'editor.background': '#0b1120',
-        'editorLineNumber.foreground': '#475569',
-        'editorLineNumber.activeForeground': '#cbd5e1',
-        'editorGutter.background': '#0b1120',
+        'editor.background': '#121212',
+        'editorLineNumber.foreground': '#737373',
+        'editorLineNumber.activeForeground': '#d4d4d4',
+        'editorGutter.background': '#121212',
       },
     })
     if (!monaco.languages.getLanguages().some(({ id }: { id: string }) => id === 'cobol')) {

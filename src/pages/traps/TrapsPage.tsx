@@ -51,7 +51,7 @@ function Traps({ job, traps }: { job: Job; traps: TrapCheck[] }) {
   const passed = live.filter((trap) => trap.status === 'passed').length
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatTile icon="alert" label="Traps found" value={traps.length} hint="by the analysis and by the scanner" />
         <StatTile
           icon="coin"
@@ -84,10 +84,10 @@ function Traps({ job, traps }: { job: Job; traps: TrapCheck[] }) {
             </li>
           ))}
         </ul>
-        <Card className="self-start overflow-hidden xl:sticky xl:top-24">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+        <Card className="self-start overflow-hidden xl:sticky xl:top-6">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3">
             <h2 className="font-semibold">COBOL</h2>
-            <span className="text-xs text-slate-500">Line {traps[selected]?.line}</span>
+            <span className="text-xs text-neutral-500">Line {traps[selected]?.line}</span>
           </div>
           <CodePanel
             language="cobol"
@@ -101,7 +101,7 @@ function Traps({ job, traps }: { job: Job; traps: TrapCheck[] }) {
   )
 }
 
-const severityTone = { low: 'slate', medium: 'amber', high: 'rose' } as const
+const severityTone = { low: 'neutral', medium: 'amber', high: 'rose' } as const
 const foundBy = { analysis: 'found by the analysis', scan: 'found by the scanner, not by the analysis', both: 'found by the analysis, measured by the scanner' }
 
 function result(trap: TrapCheck) {
@@ -129,7 +129,7 @@ function evidence(trap: TrapCheck): string {
 
 function TrapCard({ trap, selected, onSelect }: { trap: TrapCheck; selected: boolean; onSelect: () => void }) {
   return (
-    <Card className={cx('overflow-hidden', selected && 'border-indigo-500 ring-1 ring-indigo-500')}>
+    <Card className={cx('overflow-hidden', selected && 'border-orange-500 ring-1 ring-orange-500')}>
       <article data-testid="trap-card" className="p-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold">{trap.type}</h3>
@@ -139,27 +139,27 @@ function TrapCard({ trap, selected, onSelect }: { trap: TrapCheck; selected: boo
             type="button"
             aria-pressed={selected}
             onClick={onSelect}
-            className="ml-auto text-sm font-semibold text-indigo-600 hover:underline"
+            className="ml-auto text-sm font-semibold text-orange-700 hover:underline"
           >
             Show line {trap.line}
           </button>
         </div>
-        <p className="mt-3 overflow-x-auto whitespace-pre rounded-lg bg-slate-900 px-3 py-2 font-mono text-xs text-slate-100">
+        <p className="mt-3 overflow-x-auto whitespace-pre rounded-lg bg-neutral-900 px-3 py-2 font-mono text-xs text-neutral-100">
           {trap.code}
         </p>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="font-semibold text-emerald-700">What COBOL does</dt>
-            <dd className="mt-1 text-slate-700">{trap.cobol_does}</dd>
+            <dd className="mt-1 text-neutral-700">{trap.cobol_does}</dd>
           </div>
           <div>
             <dt className="font-semibold text-rose-700">What a naive port does</dt>
-            <dd className="mt-1 text-slate-700">{trap.naive_does}</dd>
+            <dd className="mt-1 text-neutral-700">{trap.naive_does}</dd>
           </div>
         </dl>
-        <p className="mt-4 text-sm text-slate-700">{evidence(trap)}</p>
+        <p className="mt-4 text-sm text-neutral-700">{evidence(trap)}</p>
         {trap.example ? <Example example={trap.example} /> : null}
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+        <p className="mt-3 flex items-center gap-1.5 text-xs text-neutral-500">
           <Icon name="search" className="h-3.5 w-3.5" />
           {foundBy[trap.found_by]}
         </p>
@@ -190,11 +190,11 @@ function Example({ example }: { example: NonNullable<TrapCheck['example']> }) {
     { label: 'If the trap is missed', value: <Line text={example.missed} other={example.cobol} tone="bg-rose-100 text-rose-900" /> },
   ]
   return (
-    <dl className="mt-3 space-y-1.5 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs" data-testid="trap-example">
+    <dl className="mt-3 space-y-1.5 overflow-x-auto rounded-xl border border-neutral-200 bg-neutral-50 p-3 text-xs" data-testid="trap-example">
       {rows.map((row) => (
         <div key={row.label} className="flex gap-3">
-          <dt className="w-32 shrink-0 text-slate-500">{row.label}</dt>
-          <dd className="whitespace-pre font-mono text-slate-900">{row.value}</dd>
+          <dt className="w-32 shrink-0 text-neutral-500">{row.label}</dt>
+          <dd className="whitespace-pre font-mono text-neutral-900">{row.value}</dd>
         </div>
       ))}
     </dl>

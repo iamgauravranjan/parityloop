@@ -23,7 +23,7 @@ export function ReportButtons({ jobId, javaRunning }: { jobId: string; javaRunni
       <section aria-label="Verification report" className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h2 className="font-semibold">Verification report</h2>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-neutral-600">
             {javaRunning
               ? 'The Java port is still running. A report downloaded now leaves out its result.'
               : 'Program hash, model, every record, traps, branch coverage, attempts and the review decision.'}

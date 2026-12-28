@@ -64,13 +64,13 @@ function ReviewContent({ job }: { job: Job }) {
 
       <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">COBOL</h2>
               <Pill>original</Pill>
             </div>
             {selectedRule ? (
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-neutral-500">
                 Showing {selectedRule.id}: lines {selectedRule.cobol_lines.join(', ')}
               </span>
             ) : null}
@@ -84,10 +84,10 @@ function ReviewContent({ job }: { job: Job }) {
           />
         </Card>
         <Card className="overflow-hidden">
-          <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
+          <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">Python</h2>
-              {edited ? <Pill tone="amber">edited by you</Pill> : <Pill tone="violet">port by Gemini</Pill>}
+              {edited ? <Pill tone="amber">edited by you</Pill> : <Pill tone="orange">{job.model?.startsWith('offline') ? 'offline stand-in, not Gemini' : 'port by Gemini'}</Pill>}
             </div>
             {isEditing ? (
               <div className="flex gap-2">
@@ -130,11 +130,11 @@ function ReviewContent({ job }: { job: Job }) {
 
       <DecisionButtons jobId={job.job_id} review={job.review} editedCode={edited ? pythonCode : null} />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Rules</h2>
           {rules.length === 0 ? (
-            <p className="text-sm text-slate-500">No rules to review.</p>
+            <p className="text-sm text-neutral-500">No rules to review.</p>
           ) : (
             <div className="space-y-2.5">
               {rules.map((rule) => {
@@ -149,18 +149,18 @@ function ReviewContent({ job }: { job: Job }) {
                     className={cx(
                       'block w-full rounded-2xl border p-4 text-left transition',
                       isSelected
-                        ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-500'
-                        : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm',
+                        ? 'border-orange-500 bg-orange-50 ring-1 ring-orange-500'
+                        : 'border-neutral-200 bg-white hover:border-orange-300 hover:shadow-sm',
                     )}
                   >
                     <span className="flex items-start gap-3">
-                      <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-slate-900 px-1.5 font-mono text-xs font-semibold text-white">
+                      <span className="grid h-7 min-w-7 place-items-center rounded-lg bg-neutral-900 px-1.5 font-mono text-xs font-semibold text-white">
                         {rule.id}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block text-slate-900">{rule.text}</span>
+                        <span className="block text-neutral-900">{rule.text}</span>
                         <span className="mt-2 flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs text-slate-500">
+                          <span className="font-mono text-xs text-neutral-500">
                             COBOL lines: {rule.cobol_lines.join(', ')}
                           </span>
                           {rule.needs_review && (
@@ -186,23 +186,23 @@ function ReviewContent({ job }: { job: Job }) {
         <section className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2 className="text-lg font-semibold">Traps</h2>
-            <Link to={`/jobs/${job.job_id}/traps`} className="text-sm font-semibold text-indigo-600 hover:underline">
+            <Link to={`/jobs/${job.job_id}/traps`} className="text-sm font-semibold text-orange-700 hover:underline">
               Open the scanner
             </Link>
           </div>
           {traps.length === 0 ? (
-            <p className="text-sm text-slate-500">No traps detected.</p>
+            <p className="text-sm text-neutral-500">No traps detected.</p>
           ) : (
             <Card>
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-neutral-100">
                 {traps.map((trap, index) => (
                   <li key={`${trap.line}-${trap.type}-${index}`} className="flex items-center gap-3 px-4 py-3">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-neutral-100 text-neutral-600">
                       <Icon name="alert" className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-slate-900">{trap.type}</span>
-                      <span className="block font-mono text-xs text-slate-500">Line {trap.line}</span>
+                      <span className="block text-sm font-semibold text-neutral-900">{trap.type}</span>
+                      <span className="block font-mono text-xs text-neutral-500">Line {trap.line}</span>
                     </span>
                     <Pill tone={severityTone[trap.severity]}>{trap.severity}</Pill>
                   </li>

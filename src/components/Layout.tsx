@@ -1,72 +1,111 @@
 import { Link, NavLink, Outlet, useLocation, useMatch } from 'react-router-dom'
 import { AiBadge, AiBanner } from './AiStatus'
 import ErrorBoundary from './ErrorBoundary'
+import { Icon } from './icons'
+import type { IconName } from './icons'
 import Logo from './Logo'
+import { cx } from './styles'
 
-function navClass({ isActive }: { isActive: boolean }) {
-  return `rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-    isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white'
-  }`
+const jobPages: Array<{ path: string; label: string; icon: IconName }> = [
+  { path: '', label: 'Overview', icon: 'layers' },
+  { path: '/code', label: 'Code', icon: 'code' },
+  { path: '/traps', label: 'Traps', icon: 'alert' },
+  { path: '/logic', label: 'Logic', icon: 'queue' },
+  { path: '/review', label: 'Review', icon: 'user' },
+  { path: '/parity', label: 'Parity', icon: 'scale' },
+  { path: '/attempts', label: 'Attempts', icon: 'repair' },
+]
+
+function NavItem({ to, label, icon, end }: { to: string; label: string; icon: IconName; end?: boolean }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        cx(
+          'flex shrink-0 items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition md:py-2.5',
+          'focus-visible:outline-2 focus-visible:outline-orange-400',
+          isActive ? 'bg-white/10 text-orange-400' : 'text-neutral-400 hover:bg-white/5 hover:text-white',
+        )
+      }
+    >
+      <Icon name={icon} className="h-[18px] w-[18px] shrink-0" />
+      {label}
+    </NavLink>
+  )
 }
 
 export default function Layout() {
   const { pathname } = useLocation()
   // Job links show only on a job page and point at that job.
-  const jobMatch = useMatch('/jobs/:jobId/*')
-  const jobId = jobMatch?.params.jobId
+  const jobId = useMatch('/jobs/:jobId/*')?.params.jobId
   const jobBase = jobId ? `/jobs/${encodeURIComponent(jobId)}` : null
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-6 py-2">
-          <Link to="/" className="flex shrink-0 items-center gap-2.5" aria-label="Home">
-            <Logo />
-            <span className="text-lg font-bold tracking-tight text-white">
-              Parity<span className="text-indigo-300">Loop</span>
-            </span>
-          </Link>
+    <div className="min-h-screen bg-neutral-950 md:grid md:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[15rem_minmax(0,1fr)]">
+      <aside className="flex min-w-0 flex-col px-3 pt-4 md:sticky md:top-0 md:h-screen md:overflow-y-auto md:py-5 xl:px-4">
+        <Link to="/" className="flex shrink-0 items-center gap-2.5 px-2" aria-label="Home">
+          <Logo />
+          <span className="text-lg font-bold tracking-tight text-white">ParityLoop</span>
+        </Link>
 
-          <nav className="order-last flex w-full min-w-0 flex-wrap items-center gap-1 lg:order-none lg:w-auto lg:flex-1">
-            <NavLink to="/" end className={navClass}>Upload</NavLink>
-            {jobBase ? (
-              <>
-                <span className="mx-2 hidden h-5 w-px bg-white/15 lg:block" aria-hidden="true" />
-                <span className="hidden font-mono text-xs text-slate-400 lg:block">{jobId}</span>
-                <NavLink to={jobBase} end className={navClass}>Overview</NavLink>
-                <NavLink to={`${jobBase}/code`} className={navClass}>Code</NavLink>
-                <NavLink to={`${jobBase}/traps`} className={navClass}>Traps</NavLink>
-                <NavLink to={`${jobBase}/logic`} className={navClass}>Logic</NavLink>
-                <NavLink to={`${jobBase}/review`} className={navClass}>Review</NavLink>
-                <NavLink to={`${jobBase}/parity`} className={navClass}>Parity</NavLink>
-                <NavLink to={`${jobBase}/attempts`} className={navClass}>Attempts</NavLink>
-                <span className="mx-2 hidden h-5 w-px bg-white/15 lg:block" aria-hidden="true" />
-              </>
-            ) : null}
-            <NavLink to="/compare" className={navClass}>Compare</NavLink>
-          </nav>
+        {/* A column beside the page; on phones a row that scrolls sideways. */}
+        <nav aria-label="Main" className="mt-4 flex gap-1 overflow-x-auto pb-2 md:mt-8 md:flex-col md:overflow-visible">
+          <NavItem to="/" end label="Upload" icon="upload" />
+          <NavItem to="/compare" label="Compare" icon="chart" />
+          {jobBase ? (
+            <>
+              <p className="mt-5 hidden px-3 pb-1 text-xs font-medium text-neutral-500 md:block">This run</p>
+              {jobPages.map((page) => (
+                <NavItem key={page.label} to={jobBase + page.path} end={page.path === ''} label={page.label} icon={page.icon} />
+              ))}
+            </>
+          ) : null}
+        </nav>
 
-          <div className="ml-auto">
+        <div className="mt-auto hidden rounded-2xl border border-white/10 bg-white/5 p-4 md:block">
+          <Icon name="shield" className="h-5 w-5 text-orange-400" />
+          <p className="mt-3 text-sm font-semibold text-white">Evidence, not proof</p>
+          <p className="mt-1 text-xs leading-relaxed text-neutral-400">
+            Results are verified on the test inputs you supply. They are not a proof of equivalence.
+          </p>
+        </div>
+      </aside>
+
+      <div className="flex min-w-0 flex-col px-2 pb-2 md:pl-0 md:pr-3 md:pb-3">
+        <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 px-3 py-3">
+          <p className="min-w-0 truncate text-sm text-neutral-400">
+            {jobId ? <span className="font-mono text-neutral-300">{jobId}</span> : 'Verified AI modernization of legacy code'}
+          </p>
+          <div className="flex items-center gap-3">
             <AiBadge />
+            {pathname === '/' ? null : (
+              <Link
+                to="/"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 px-3.5 py-2 text-sm font-semibold text-neutral-950 transition hover:bg-orange-400"
+              >
+                <Icon name="spark" className="h-4 w-4" />
+                New run
+              </Link>
+            )}
           </div>
-        </div>
-      </header>
-      <AiBanner />
+        </header>
 
-      <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-10">
-        <ErrorBoundary key={pathname}>
-          <Outlet />
-        </ErrorBoundary>
-      </main>
-
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-5 text-xs text-slate-500">
-          <span>ParityLoop · CODERED'26 · Niveus Track 1, Verified AI Modernization of Legacy Code</span>
-          <span>
-            Results are verified on the test inputs you supply: strong evidence, not a proof of equivalence.
-          </span>
+        <div className="flex flex-1 flex-col rounded-3xl bg-neutral-50 text-neutral-900">
+          <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6 xl:px-8 xl:py-8">
+            <AiBanner />
+            <ErrorBoundary key={pathname}>
+              <Outlet />
+            </ErrorBoundary>
+          </main>
+          <footer className="px-4 pb-5 text-xs text-neutral-500 sm:px-6 xl:px-8">
+            <p>ParityLoop · CODERED'26 · Niveus Track 1, Verified AI Modernization of Legacy Code</p>
+            <p className="mt-1 md:hidden">
+              Results are verified on the test inputs you supply. They are not a proof of equivalence.
+            </p>
+          </footer>
         </div>
-      </footer>
+      </div>
     </div>
   )
 }

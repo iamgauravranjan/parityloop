@@ -34,7 +34,7 @@ export default function JobGate({ jobId, children }: Props) {
     return (
       <div>
         <LoadingState label="The run is still going. This page fills in when it finishes." />
-        <Link to={runLink} className="text-sm text-blue-700 underline">Back to the run</Link>
+        <Link to={runLink} className="text-sm text-orange-700 underline">Back to the run</Link>
       </div>
     )
   }

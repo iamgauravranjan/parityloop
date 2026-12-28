@@ -16,7 +16,7 @@ export default function OutputsPanel({ jobId, javaStatus }: { jobId: string; jav
     <section aria-label="Program outputs" className="space-y-3">
       <div>
         <h2 className="text-lg font-semibold">Program outputs</h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-neutral-500">
           What each program printed for every input record. Python and Java show the final attempt. Numbers are compared by
           value, so 0004.17 equals 4.17.
         </p>
@@ -36,7 +36,7 @@ function OutputLine({ line, diffFields, side }: { line: string | null; diffField
   if (line === null) return <span className="font-sans italic text-rose-700">no output</span>
   return splitLine(line, diffFields).map((part, index) => (
     <span key={index}>
-      {index > 0 ? <span className="text-slate-400">;</span> : null}
+      {index > 0 ? <span className="text-neutral-400">;</span> : null}
       {part.differs ? (
         <mark
           className={cx(
@@ -79,7 +79,7 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
 
   return (
     <Card className="overflow-hidden">
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-slate-200 px-5 py-4">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-neutral-200 px-5 py-4">
         <div className="flex flex-wrap gap-2">
           <Pill>{outputs.records} records</Pill>
           <Pill tone={outputs.matched === outputs.records ? 'emerald' : 'rose'}>
@@ -91,7 +91,7 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
             </Pill>
           ) : null}
         </div>
-        <label className="ml-auto flex items-center gap-2 text-sm font-medium text-slate-700">
+        <label className="ml-auto flex items-center gap-2 text-sm font-medium text-neutral-700">
           <input
             type="checkbox"
             checked={onlyMismatches}
@@ -99,7 +99,7 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
               setOnlyMismatches(event.target.checked)
               setPage(1)
             }}
-            className="h-4 w-4 accent-indigo-600"
+            className="h-4 w-4 accent-orange-600"
           />
           Show only mismatches
         </label>
@@ -112,7 +112,7 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
             setSearch(event.target.value)
             setPage(1)
           }}
-          className="w-64 rounded-xl border border-slate-300 px-3 py-2 text-sm"
+          className="w-64 rounded-xl border border-neutral-300 px-3 py-2 text-sm"
         />
       </div>
 
@@ -129,27 +129,27 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
       ) : null}
 
       {rows.length === 0 ? (
-        <p className="px-5 py-8 text-center text-sm text-slate-500">
+        <p className="px-5 py-8 text-center text-sm text-neutral-500">
           {onlyMismatches && allAgree ? 'No mismatches: every program agrees on every record.' : 'No records match this filter.'}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+            <thead className="bg-neutral-50 text-xs uppercase tracking-wide text-neutral-500">
               <tr>
                 <th className="px-5 py-3 font-semibold">Record</th>
                 <th className="px-5 py-3 font-semibold">{hasJava ? 'Input, then COBOL, Python and Java output' : 'Input, then COBOL and Python output'}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 font-mono text-xs">
+            <tbody className="divide-y divide-neutral-100 font-mono text-xs">
               {visible.map((row) => (
                 <tr key={row.record} data-testid="output-row" className={cx('align-top', (!row.match || row.java_match === false) && 'bg-rose-50/40')}>
-                  <td className="px-5 py-3 text-slate-500">#{row.record}</td>
+                  <td className="px-5 py-3 text-neutral-500">#{row.record}</td>
                   <td className="px-5 py-3">
                     <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
-                      <span className="font-sans font-semibold text-slate-500">Input</span>
-                      <span className="whitespace-pre-wrap break-all text-slate-500">{row.input}</span>
-                      <span className="font-sans font-semibold text-slate-500">COBOL</span>
+                      <span className="font-sans font-semibold text-neutral-500">Input</span>
+                      <span className="whitespace-pre-wrap break-all text-neutral-500">{row.input}</span>
+                      <span className="font-sans font-semibold text-neutral-500">COBOL</span>
                       <span className="whitespace-pre-wrap" data-testid="cobol-output">
                         <OutputLine
                           line={row.cobol}
@@ -179,7 +179,7 @@ export function OutputsTable({ outputs }: { outputs: RunOutputs }) {
       )}
 
       {pages > 1 ? (
-        <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-sm text-slate-600">
+        <div className="flex items-center justify-between border-t border-neutral-200 px-5 py-3 text-sm text-neutral-600">
           <span>
             Page {page} of {pages}
           </span>

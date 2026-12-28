@@ -26,9 +26,9 @@ const stateText: Record<Review['state'], string> = {
 }
 
 const stateTone: Record<Review['state'], string> = {
-  pending: 'bg-slate-100 text-slate-600',
+  pending: 'bg-neutral-100 text-neutral-600',
   accepted: 'bg-emerald-100 text-emerald-800',
-  edited: 'bg-indigo-100 text-indigo-800',
+  edited: 'bg-orange-100 text-orange-700',
   rejected: 'bg-rose-100 text-rose-800',
 }
 
@@ -78,7 +78,7 @@ export default function DecisionButtons({
   return (
     <section
       aria-label="Decision"
-      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm shadow-slate-200/60"
+      className="rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm shadow-neutral-200/60"
     >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -90,9 +90,9 @@ export default function DecisionButtons({
             >
               {stateText[state]}
             </span>
-            {decidedAt ? <span className="text-xs text-slate-500">{new Date(decidedAt).toLocaleString()}</span> : null}
+            {decidedAt ? <span className="text-xs text-neutral-500">{new Date(decidedAt).toLocaleString()}</span> : null}
           </div>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-neutral-500">
             {editedCode !== null
               ? 'Your edit is re-run against the COBOL outputs on every test input before it is saved.'
               : 'The decision is stored with the run and its parity evidence.'}
@@ -105,7 +105,7 @@ export default function DecisionButtons({
               type="button"
               onClick={submitEdit}
               disabled={busy}
-              className={`${buttonBase} bg-indigo-600 text-white shadow-sm shadow-indigo-600/30 hover:bg-indigo-500`}
+              className={`${buttonBase} bg-neutral-950 text-white shadow-sm hover:bg-neutral-800`}
             >
               <Icon name="check" className="h-4 w-4" />
               Accept with edits
@@ -124,7 +124,7 @@ export default function DecisionButtons({
 
           {confirmingReject ? (
             <>
-              <span className="text-sm font-medium text-slate-700">Reject this port?</span>
+              <span className="text-sm font-medium text-neutral-700">Reject this port?</span>
               <button
                 type="button"
                 onClick={reject}
@@ -136,7 +136,7 @@ export default function DecisionButtons({
               <button
                 type="button"
                 onClick={() => setConfirmingReject(false)}
-                className={`${buttonBase} border border-slate-300 bg-white text-slate-700 hover:bg-slate-50`}
+                className={`${buttonBase} border border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50`}
               >
                 Cancel
               </button>

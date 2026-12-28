@@ -13,7 +13,7 @@ test('review, parity, and comparison screens work', async ({ page }) => {
   const firstRule = page.getByTestId('rule-r2')
   await firstRule.click()
   await expect(firstRule).toHaveAttribute('aria-pressed', 'true')
-  await expect(firstRule).toHaveClass(/bg-blue-50/)
+  await expect(firstRule).toHaveClass(/bg-orange-50/)
 
   await page.getByRole('button', { name: 'Edit Python' }).click()
   await page.getByRole('button', { name: 'Cancel' }).click()

@@ -17,8 +17,8 @@ export function AiBadge() {
   const { ai, ai_mode: mode } = health.data
   if (mode === 'gemini') {
     return (
-      <span data-testid="ai-badge" title={ai} className={`${pill} border-white/10 bg-white/5 text-slate-200`}>
-        <Icon name="spark" className="h-3.5 w-3.5 text-violet-300" />
+      <span data-testid="ai-badge" title={ai} className={`${pill} border-white/10 bg-white/5 text-neutral-200`}>
+        <Icon name="spark" className="h-3.5 w-3.5 text-orange-400" />
         Gemini {ai.replace(/^gemini-/, '')}
       </span>
     )
@@ -44,8 +44,8 @@ export function AiBanner() {
   ].filter((text) => text !== null)
   if (problems.length === 0) return null
   return (
-    <div role="status" aria-label="Server status" className="border-b border-amber-300 bg-amber-100 text-amber-950">
-      <div className="mx-auto max-w-7xl space-y-1 px-6 py-2.5 text-sm font-medium">
+    <div role="status" aria-label="Server status" className="mb-6 rounded-2xl border border-amber-300 bg-amber-100 text-amber-950">
+      <div className="space-y-1 px-4 py-2.5 text-sm font-medium">
         {problems.map((text) => (
           <p key={text} className="flex items-center gap-2">
             <Icon name="alert" className="h-4 w-4 shrink-0" />

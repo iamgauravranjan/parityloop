@@ -1,8 +1,8 @@
 import type { JobStatus } from '../api/schemas'
 
 const styles: Record<JobStatus, { badge: string; dot: string }> = {
-  queued: { badge: 'bg-slate-100 text-slate-700 ring-slate-200', dot: 'bg-slate-400' },
-  running: { badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200', dot: 'bg-indigo-500 animate-pulse' },
+  queued: { badge: 'bg-neutral-100 text-neutral-700 ring-neutral-200', dot: 'bg-neutral-400' },
+  running: { badge: 'bg-orange-50 text-orange-700 ring-orange-200', dot: 'bg-orange-500 animate-pulse' },
   done: { badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200', dot: 'bg-emerald-500' },
   failed: { badge: 'bg-rose-50 text-rose-700 ring-rose-200', dot: 'bg-rose-500' },
 }

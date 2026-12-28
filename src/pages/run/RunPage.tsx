@@ -13,6 +13,7 @@ import { StatusBadge } from '../../components/StatusBadge'
 import { Card, Pill, StatTile } from '../../components/ui'
 import { buttonClasses, cx } from '../../components/styles'
 import { MoneyImpactCard } from './MoneyImpactCard'
+import { ResultCharts } from './ResultCharts'
 import { ReportButtons } from './ReportButtons'
 import { sumDecimals } from '../attempts/sumDecimals'
 
@@ -110,13 +111,17 @@ function Verdict({ job }: { job: Job }) {
   return (
     <div
       className={cx(
-        'relative overflow-hidden rounded-3xl p-8 text-white shadow-lg',
-        verified ? 'bg-gradient-to-br from-emerald-600 to-teal-700' : 'bg-gradient-to-br from-rose-600 to-orange-600',
+        'rounded-2xl border p-6',
+        verified ? 'border-emerald-200 bg-emerald-50 text-emerald-950' : 'border-rose-200 bg-rose-50 text-rose-950',
       )}
     >
-      <div className="absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-      <div className="relative flex flex-wrap items-start gap-5">
-        <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25">
+      <div className="flex flex-wrap items-start gap-5">
+        <span
+          className={cx(
+            'grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-white',
+            verified ? 'bg-emerald-600' : 'bg-rose-600',
+          )}
+        >
           <Icon name={verified ? 'shield' : 'alert'} className="h-7 w-7" />
         </span>
         <div className="min-w-0 flex-1 space-y-1.5">
@@ -138,24 +143,24 @@ function Verdict({ job }: { job: Job }) {
             )
           ) : null}
           {verified && generated ? (
-            <p className="text-white/85">
+            <p className="opacity-80">
               It also matched on {generated.records} extra branch and boundary tests generated from the COBOL.
             </p>
           ) : null}
           {attempts.length > 0 ? (
-            <p className="text-white/85">
+            <p className="opacity-80">
               {attempts.length} attempt{attempts.length === 1 ? '' : 's'}, {passed ? 'the last one passed.' : 'none passed.'}
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2 pt-2">
             {needsReview > 0 ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 ring-1 ring-black/10 py-1 text-xs font-semibold">
                 <Icon name="user" className="h-3.5 w-3.5" />
                 {needsReview} rule{needsReview === 1 ? '' : 's'} flagged for human review.
               </span>
             ) : null}
             {job.review && job.review.state !== 'pending' ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 ring-1 ring-black/10 py-1 text-xs font-semibold">
                 <Icon name="check" className="h-3.5 w-3.5" />
                 Review decision: {job.review.state}.
               </span>
@@ -175,13 +180,15 @@ function Stats({ job }: { job: Job }) {
   const percent = parity && parity.records > 0 ? ((parity.matched / parity.records) * 100).toFixed(1) : '0.0'
   const allMatched = parity ? parity.matched === parity.records : false
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <StatTile
         icon="scale"
         label="Records matched"
         value={parity ? `${parity.matched} / ${parity.records}` : '-'}
         hint={`${percent} percent parity`}
         tone={allMatched ? 'good' : 'bad'}
+        bar={Number(percent)}
+        featured
       />
       <StatTile icon="repair" label="Attempts" value={attempts.length} hint={`${seconds.toFixed(1)} s in the loop`} />
       <StatTile
@@ -191,7 +198,7 @@ function Stats({ job }: { job: Job }) {
         hint={`${(job.rules ?? []).length} rules, ${(job.traps ?? []).length} traps found`}
         tone="warn"
       />
-      <StatTile icon="coin" label="Gemini cost" value={`$${sumDecimals(attempts.map((a) => a.cost_usd))}`} hint={`${tokens.toLocaleString()} tokens`} />
+      <StatTile icon="coin" label={job.model?.startsWith('offline') ? 'Simulated AI cost' : 'Gemini cost'} value={`$${sumDecimals(attempts.map((a) => a.cost_usd))}`} hint={`${tokens.toLocaleString()} tokens`} />
     </div>
   )
 }
@@ -231,7 +238,7 @@ export default function RunPage() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-indigo-600">Verification run</p>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-orange-700">Verification run</p>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="text-3xl font-bold tracking-tight">Run {data.job_id}</h1>
             <StatusBadge status={data.status} />
@@ -239,7 +246,7 @@ export default function RunPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.model ? (
-            <Pill tone="violet">
+            <Pill tone="orange">
               <Icon name="spark" className="h-3 w-3" />
               {data.model}
               {data.cached ? ' (cached)' : ''}
@@ -251,11 +258,11 @@ export default function RunPage() {
 
       <CachedBanner job={data} />
 
-      <Card className="p-8">
+      <Card className="p-5 sm:p-8">
         <PipelineSteps steps={pipelineSteps(data)} />
         {live ? (
-          <p className="mt-8 flex items-center justify-center gap-2 text-sm font-medium text-indigo-700" aria-live="polite">
-            <span className="h-2 w-2 animate-pulse rounded-full bg-indigo-500" aria-hidden="true" />
+          <p className="mt-8 flex items-center justify-center gap-2 text-sm font-medium text-orange-700" aria-live="polite">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-orange-500" aria-hidden="true" />
             {liveMessage(data)}
           </p>
         ) : null}
@@ -271,7 +278,7 @@ export default function RunPage() {
             }
           />
           {data.error?.error.code.startsWith('GEMINI_') ? (
-            <p className="mt-4 text-sm text-slate-600">
+            <p className="mt-4 text-sm text-neutral-600">
               There is no cached port of this program to fall back on, so nothing was converted or verified. Your COBOL and
               input files were accepted.
             </p>
@@ -284,22 +291,23 @@ export default function RunPage() {
         <>
           <Verdict job={data} />
           <Stats job={data} />
+          <ResultCharts job={data} />
           <MoneyImpactCard job={data} />
-          <nav className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Run results">
+          <nav className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3" aria-label="Run results">
             {resultLinks.map((link) => (
               <Link
                 key={link.to}
                 to={`${base}/${link.to}`}
-                className="group rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
+                className="group rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm transition hover:-tranneutral-y-0.5 hover:border-orange-300 hover:shadow-md"
               >
                 <span className="flex items-center justify-between">
-                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-50 text-indigo-600">
+                  <span className="grid h-10 w-10 place-items-center rounded-xl bg-orange-50 text-orange-700">
                     <Icon name={link.icon} className="h-5 w-5" />
                   </span>
-                  <Icon name="arrow" className="h-5 w-5 text-slate-300 transition group-hover:translate-x-1 group-hover:text-indigo-500" />
+                  <Icon name="arrow" className="h-5 w-5 text-neutral-300 transition group-hover:tranneutral-x-1 group-hover:text-orange-700" />
                 </span>
-                <span className="mt-4 block text-lg font-semibold text-slate-900">{link.title}</span>
-                <span className="mt-1 block text-sm text-slate-500">{link.text}</span>
+                <span className="mt-4 block text-lg font-semibold text-neutral-900">{link.title}</span>
+                <span className="mt-1 block text-sm text-neutral-500">{link.text}</span>
               </Link>
             ))}
           </nav>
