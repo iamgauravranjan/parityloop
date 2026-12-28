@@ -24,12 +24,22 @@ def _find_cobc() -> str | None:
     return str(msys) if msys.exists() else None
 
 
+def _find_java(name: str) -> str | None:
+    explicit = os.environ.get(name.upper())
+    if explicit:
+        return explicit
+    tool = 'javac' if name == 'javac' else 'java'
+    return shutil.which(tool)
+
+
 @dataclass(frozen=True)
 class Settings:
     work_dir: Path
     samples_dir: Path
     runtime_dir: Path
     cobc: str | None
+    java: str | None
+    javac: str | None
     max_attempts: int
     compile_timeout: float
     run_timeout: float
@@ -58,6 +68,8 @@ def load_settings() -> Settings:
         samples_dir=BACKEND_DIR / 'samples',
         runtime_dir=BACKEND_DIR / 'app' / 'runtime',
         cobc=_find_cobc(),
+        java=_find_java('java'),
+        javac=_find_java('javac'),
         max_attempts=int(os.environ.get('MAX_ATTEMPTS', '3')),
         compile_timeout=float(os.environ.get('COMPILE_TIMEOUT', '60')),
         run_timeout=float(os.environ.get('RUN_TIMEOUT', '20')),

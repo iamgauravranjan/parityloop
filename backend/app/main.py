@@ -20,6 +20,7 @@ from .models import Evaluation, Job, JobCreated, Review, ReviewRequest
 from .parity import compare
 from .pipeline import run_job
 from .runners.python import run_python
+from .runners.java import run_java
 from .runs import run_files
 from .store import JobStore
 from .validation import check_cobol, check_records
@@ -72,7 +73,7 @@ async def get_job(job_id: str) -> JSONResponse:
     return JSONResponse(dump(store.get(job_id)))
 
 
-def check_edit(job_id: str, code: str) -> None:
+def check_edit(job_id: str, code: str, target: str = 'python') -> None:
     """Refuses an edit unless it gives the COBOL outputs on every saved test input."""
     files = run_files(job_id, settings)
     if not files.exists():
@@ -80,7 +81,7 @@ def check_edit(job_id: str, code: str) -> None:
             'INVALID_INPUT', 'The test inputs for this run are no longer on the server, so edits cannot be checked.'
         )
     records = files.records()
-    run = run_python(code, files.input_path, settings)
+    run = run_java(code, files.input_path, settings) if target == 'java' else run_python(code, files.input_path, settings)
     result = compare(records, files.expected(), run.lines, run.error)
     if result.passed:
         return

@@ -15,6 +15,7 @@ from .models import ApiErrorBody, Attempt, ErrorDetail, Job, Rule, Trap
 from .parity import MAX_REPORTED, Comparison, compare
 from .runners.cobol import compile_program, run_program
 from .runners.python import run_python
+from .runners.java import run_java
 from .runs import run_files
 from .shrink import as_failures, shrink_failures
 from .store import JobStore
@@ -51,6 +52,7 @@ def repair_loop(
     settings: Settings,
     max_attempts: int,
     on_attempt=None,
+    target: str = 'python',
 ) -> LoopResult:
     """Runs translate, then repair until the outputs match or attempts run out."""
     started = time.monotonic()
@@ -65,11 +67,12 @@ def repair_loop(
             assert comparison is not None
             translation = modernizer.repair(source, analysis, translation.python_code, comparison.mismatches[:20])
         run_started = time.monotonic()
-        run = run_python(translation.python_code, input_path, settings)
+        code = translation.python_code
+        run = run_java(code, input_path, settings) if target == 'java' else run_python(code, input_path, settings)
         run_seconds = time.monotonic() - run_started
         comparison = compare(records, expected, run.lines, run.error)
         if not comparison.passed and run.error is None:
-            add_shrunk(comparison, source, translation.python_code, analysis, settings)
+            add_shrunk(comparison, source, translation.python_code, analysis, settings, target)
         tokens += translation.usage.tokens
         cost += translation.usage.cost_usd
         attempt = Attempt(
@@ -89,10 +92,11 @@ def repair_loop(
     return LoopResult(analysis, attempts, translation.python_code, comparison, time.monotonic() - started, tokens, cost)
 
 
-def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings) -> None:
+def add_shrunk(comparison: Comparison, source: str, code: str, analysis: Analysis, settings: Settings,
+               target: str = 'python') -> None:
     """Puts shrunk failing records first, in the report and in what repair sees."""
     try:
-        shrunk = shrink_failures(source, code, analysis.input_layout, comparison.mismatches, settings)
+        shrunk = shrink_failures(source, code, analysis.input_layout, comparison.mismatches, settings, target=target)
     except ApiError:
         return
     if not shrunk:

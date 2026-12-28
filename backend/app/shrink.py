@@ -19,6 +19,7 @@ from .models import Failure
 from .parity import compare
 from .runners.cobol import compile_program, run_program
 from .runners.python import run_python
+from .runners.java import run_java
 
 
 @dataclass
@@ -58,10 +59,11 @@ def _replace(record: str, field: InputField, value: str) -> str:
 class _Checker:
     """Runs COBOL and Python on a batch of records; returns each record's mismatches."""
 
-    def __init__(self, source: str, code: str, settings: Settings) -> None:
+    def __init__(self, source: str, code: str, settings: Settings, target: str = 'python') -> None:
         self.exe = compile_program(source, settings)
         self.code = code
         self.settings = settings
+        self.target = target
 
     def mismatches(self, batch: list[str]) -> list[list[Mismatch]] | None:
         with tempfile.TemporaryDirectory(dir=self.settings.work_dir) as tmp:
@@ -73,7 +75,7 @@ class _Checker:
                 return None  # the COBOL rejected a candidate; stop shrinking this record
             if len(expected) != len(batch):
                 return None
-            run = run_python(self.code, path, self.settings)
+            run = run_java(self.code, path, self.settings) if self.target == 'java' else run_python(self.code, path, self.settings)
         if run.error is not None:
             return None  # the port crashed on a candidate; a crash is not the mismatch we are shrinking
         result = compare(batch, expected, run.lines, run.error)
@@ -91,6 +93,7 @@ def shrink_failures(
     settings: Settings,
     limit: int = 3,
     budget_seconds: float = 15.0,
+    target: str = 'python',
 ) -> list[Shrunk]:
     if not mismatches:
         return []
@@ -99,7 +102,7 @@ def shrink_failures(
     if not fields:
         return []
     started = time.monotonic()
-    checker = _Checker(source, code, settings)
+    checker = _Checker(source, code, settings, target)
     originals: dict[int, str] = {}
     for m in mismatches:
         if m.record not in originals and len(originals) < limit:
