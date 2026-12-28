@@ -1,3 +1,4 @@
+import { isOffline } from '../../api/aiModel'
 import type { Job } from '../../api/schemas'
 import { Icon } from '../../components/icons'
 import { Card } from '../../components/ui'
@@ -47,7 +48,7 @@ export function MoneyImpactCard({ job }: { job: Job }) {
             ) : null}
             <p className="text-xs text-neutral-500">
               Each wrong record counts once, with its largest difference.
-              {job.model?.startsWith('offline') ? ' The offline fake makes its first attempt wrong on purpose, so this is a demo figure.' : ''}
+              {isOffline(job.model) ? ' Offline practice mode makes its first attempt wrong on purpose, so this is a demo figure.' : ''}
             </p>
           </div>
         )}

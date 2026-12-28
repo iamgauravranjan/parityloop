@@ -26,7 +26,7 @@ export function AiBadge() {
   return (
     <span data-testid="ai-badge" className={`${pill} border-amber-400/40 bg-amber-500/15 text-amber-200`}>
       <Icon name="alert" className="h-3.5 w-3.5" />
-      {mode === 'offline_fake' ? 'Offline fake' : 'No AI active'}
+      {mode === 'offline_fake' ? 'Offline practice mode' : 'No AI active'}
     </span>
   )
 }
@@ -37,7 +37,7 @@ export function AiBanner() {
   const { ai_mode: mode, cobc } = health.data
   const problems = [
     mode === 'offline_fake'
-      ? 'Offline fake AI is active, not Gemini. Only the bundled samples can be converted; other programs will be refused.'
+      ? 'Offline practice mode, not Gemini. Only the bundled samples can be converted; other programs will be refused.'
       : null,
     mode === 'unavailable' ? 'No AI is active on the server, so runs will fail until a Gemini API key is set.' : null,
     cobc ? null : 'GnuCOBOL is not installed on the server, so COBOL programs cannot be run.',

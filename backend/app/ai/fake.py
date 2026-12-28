@@ -61,7 +61,7 @@ def _reference(source: str, name: str = 'reference.py') -> str:
     if reference is None:
         raise AIError(
             'GEMINI_UNAVAILABLE',
-            'Gemini is not active on this server. The offline fake can only port the bundled samples, '
+            'Gemini is not active on this server. Offline practice mode can only port the bundled samples, '
             'so this program was not converted.',
             retryable=False,
         )
@@ -73,7 +73,7 @@ def _usage(tokens: int) -> Usage:
 
 
 class FakeModernizer:
-    model_name = 'offline-fake (no Gemini key)'
+    model_name = 'Offline practice mode (not Gemini)'
     cacheable = False  # never shown later as a cached Gemini answer
 
     def analyze(self, cobol_source: str) -> Analysis:

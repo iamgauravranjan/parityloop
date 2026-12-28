@@ -22,6 +22,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .ai import get_modernizer
+from .ai.fake import FakeModernizer
 from .ai.interface import AIError, Modernizer
 from .config import BACKEND_DIR, Settings, settings
 from .models import EvalRow, Evaluation
@@ -197,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--fresh', action='store_true', help='ignore progress saved by an earlier, unfinished run')
     args = parser.parse_args(argv)
     modernizer = get_modernizer()
-    if args.publish and 'fake' in modernizer.model_name:
+    if args.publish and isinstance(modernizer, FakeModernizer):
         print('Refusing to publish results from the offline fake. Set GEMINI_API_KEY.', file=sys.stderr)
         return 2
     try:

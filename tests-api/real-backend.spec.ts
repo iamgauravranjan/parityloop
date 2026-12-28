@@ -90,12 +90,12 @@ test('real backend: bad digits are refused with the line and field', async ({ pa
 test('offline fake is announced and refuses an unseen program', async ({ page }) => {
   const program = 'backend/tests/programs/locker'
   await page.goto('/')
-  await expect(page.getByTestId('ai-badge')).toHaveText('Offline fake')
+  await expect(page.getByTestId('ai-badge')).toHaveText('Offline practice mode')
   await expect(page.getByText('Only the bundled samples can be converted')).toBeVisible()
   await page.getByLabel('COBOL file').setInputFiles(`${program}/program.cbl`)
   await page.getByLabel('Input records file').setInputFiles(`${program}/input.txt`)
   await page.getByRole('button', { name: 'Start' }).click()
-  await expect(page.getByText('The offline fake can only port the bundled samples')).toBeVisible({ timeout: 110_000 })
+  await expect(page.getByText('Offline practice mode can only port the bundled samples')).toBeVisible({ timeout: 110_000 })
 })
 
 test('an unknown address shows a message, not a blank page', async ({ page }) => {

@@ -7,6 +7,7 @@ import JobGate from '../../components/JobGate'
 import { Card, PageHeader, Pill } from '../../components/ui'
 import { buttonClasses, cx } from '../../components/styles'
 import type { components } from '../../api/types'
+import { isOffline } from '../../api/aiModel'
 import type { Job } from '../../api/schemas'
 
 const severityTone: Record<components['schemas']['Trap']['severity'], 'emerald' | 'amber' | 'rose'> = {
@@ -87,7 +88,7 @@ function ReviewContent({ job }: { job: Job }) {
           <div className="flex items-center justify-between border-b border-neutral-200 px-5 py-3">
             <div className="flex items-center gap-2">
               <h2 className="text-base font-semibold">Python</h2>
-              {edited ? <Pill tone="amber">edited by you</Pill> : <Pill tone="orange">{job.model?.startsWith('offline') ? 'offline stand-in, not Gemini' : 'port by Gemini'}</Pill>}
+              {edited ? <Pill tone="amber">edited by you</Pill> : <Pill tone="orange">{isOffline(job.model) ? 'offline practice mode, not Gemini' : 'port by Gemini'}</Pill>}
             </div>
             {isEditing ? (
               <div className="flex gap-2">
