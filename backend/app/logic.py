@@ -210,14 +210,15 @@ def build_report(
     tested += [(t, wrong_generated.get(n, set())) for n, t in enumerate(plan.generated, start=1)]
     decisions = plan.flow.decisions
     hits = branch_hits([*plan.uploaded, *plan.generated])
+    at_end = branch_hits(plan.closing) - hits
 
     branches = [
         BranchCheck(
             line=b.line,
             condition=f'{d.kind} {d.condition}',
-            label=b.label,
+            label=b.label + (', reached after the last record' if d.measurable and (i, n) in at_end else ''),
             measurable=d.measurable,
-            covered=d.measurable and (i, n) in hits,
+            covered=d.measurable and (i, n) in hits | at_end,
             uploaded_records=sum(n in t.taken.get(i, ()) for t in plan.uploaded),
             generated_records=sum(n in t.taken.get(i, ()) for t in plan.generated),
         )

@@ -65,6 +65,7 @@ class TestPlan:
     boundaries: list[Boundary] = field(default_factory=list)
     tried: list[str] = field(default_factory=list)  # inputs the COBOL accepted while searching
     traps: list[Probe] = field(default_factory=list)
+    closing: list[RecordTrace] = field(default_factory=list)  # what ran after the last record, one per run
     note: str | None = None
 
 
@@ -73,6 +74,7 @@ class Tracer:
         self.program = CobolProgram(source, settings, trace=True)
         self.flow = flow
         self.settings = settings
+        self.closing = RecordTrace()  # what the last run did after its last record
         self.by_event: dict[tuple[int, str], list[int]] = defaultdict(list)
         for index, d in enumerate(flow.decisions):
             self.by_event[(d.line, d.kind)].append(index)
@@ -87,6 +89,8 @@ class Tracer:
                 raise ApiError('INVALID_INPUT', 'The COBOL did not print one line per generated record.')
             with trace.open(encoding='utf-8', errors='replace') as events:
                 traces = self._read(events)
+        # The READ that finds the end of the file starts one more trace.
+        self.closing = traces[len(records)] if len(traces) > len(records) else RecordTrace()
         return lines, (traces + [RecordTrace() for _ in records])[: len(records)]
 
     def _read(self, events) -> list[RecordTrace]:
@@ -316,7 +320,7 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
     tracer = Tracer(source, flow, settings)
     sample = records[:MAX_MEASURED]
     _, uploaded = tracer.run(sample)
-    plan = TestPlan(flow, len(sample), uploaded)
+    plan = TestPlan(flow, len(sample), uploaded, closing=[tracer.closing])
     if len(records) > len(sample):
         plan.note = f'Coverage was measured on the first {len(sample)} of {len(records)} uploaded records.'
     plan.boundaries = [
@@ -340,7 +344,7 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
     bases = _bases(sample, uploaded)
     search = _Search(tracer, fields, bases, started + budget_seconds)
     search.seen.update(zip(sample, uploaded, strict=True))
-    chosen = search.branch_inputs(branch_hits(uploaded), rng)
+    chosen = search.branch_inputs(branch_hits([*uploaded, *plan.closing]), rng)
     pairs = search.boundary_pair([(b.decision, b.branch) for b in plan.boundaries])
     plan.tried = [r for r in search.seen if r not in set(sample)]
     ordered = list(dict.fromkeys([r for pair in pairs.values() for r in pair] + chosen))[:MAX_GENERATED]
@@ -348,6 +352,7 @@ def build_plan(source: str, records: list[str], settings: Settings, budget_secon
         return plan
     try:
         plan.expected, plan.generated = tracer.run(ordered)
+        plan.closing.append(tracer.closing)
     except ApiError:
         plan.note = 'The generated inputs could not be run together, so only the uploaded records were used.'
         return plan
@@ -373,7 +378,9 @@ def scan_traps(plan: TestPlan, source: str, records: list[str], expected: list[s
     if extra:
         tests = plan.records + extra
         try:
-            lines, traces = Tracer(source, plan.flow, settings).run(tests)
+            tracer = Tracer(source, plan.flow, settings)
+            lines, traces = tracer.run(tests)
+            plan.closing.append(tracer.closing)
             plan.records, plan.expected, plan.generated = tests, lines, traces
         except ApiError:
             pass  # keep the tests that already work

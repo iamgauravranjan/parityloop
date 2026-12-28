@@ -1,4 +1,5 @@
 # COBOL sources and fixed-width record files must keep LF endings on every OS.
 backend/samples/** text eol=lf
+backend/tests/programs/** text eol=lf
 *.cbl text eol=lf
 *.cob text eol=lf

@@ -42,15 +42,19 @@ def test_reference_ports_pass_the_generated_tests(name, tmp_path):
     folder = settings.samples_dir / name
     source, records = load(folder)
     plan = build_plan(source, records, settings)
-    hits = branch_hits(plan.uploaded + plan.generated)
+    hits = branch_hits(plan.uploaded + plan.generated + plan.closing)
     missed = [
         (d.condition, b.label)
         for i, d in enumerate(plan.flow.decisions)
         for n, b in enumerate(d.branches)
         if (i, n) not in hits
     ]
-    # 6% of the largest shortfall is exactly the cap, so no input can exceed it.
-    assert missed == ([('WS-FEE > WS-CAP', 'true')] if name == 'minbal' else [])
+    unreachable = {
+        'minbal': [('WS-FEE > WS-CAP', 'true')],  # 6% of the largest shortfall is exactly the cap
+        # AWS CardDemo's loop stops at the end of the file before this ELSE can update the last account.
+        'cardint': [("END-OF-FILE = 'N'", 'false (ELSE)')],
+    }
+    assert missed == unreachable.get(name, [])
     assert plan.records and len(plan.records) == len(plan.expected)
     path = tmp_path / 'generated.txt'
     path.write_text('\n'.join(plan.records) + '\n', newline='\n')
@@ -111,6 +115,29 @@ def test_rules_are_matched_to_python_lines():
     assert any('10000' in code.split('\n')[n - 1] for n in lines)
     assert ast.parse(code)
     assert find_python(Rule('r2', '', [], False), source, code, read_flow(source)) == ([], None)
+
+
+@needs_cobc
+def test_card_interest_never_updates_the_last_account():
+    folder = settings.samples_dir / 'cardint'
+    source, records = load(folder)
+    lines = cobol_outputs(source, folder / 'input.txt', settings)
+    updated = {line.split('UPDATED-ACCT=')[1][:11].strip() for line in lines} - {'NONE'}
+    assert {r[:11] for r in records} - updated == {records[-1][:11]}
+
+
+@needs_cobc
+def test_branches_run_after_the_last_record_count_as_exercised():
+    source = (settings.samples_dir / 'cardint' / 'program.cbl').read_text(encoding='utf-8')
+    records = load(settings.samples_dir / 'cardint')[1][:5]
+    plan = build_plan(source, records, settings, budget_seconds=5)
+    end = next(
+        i
+        for i, d in enumerate(plan.flow.decisions)
+        if d.condition == "END-OF-FILE = 'N'" and d.branches[1].first is None
+    )
+    assert 1 not in {b for i, b in branch_hits(plan.uploaded) if i == end}
+    assert (end, 1) in branch_hits(plan.closing)
 
 
 @needs_cobc

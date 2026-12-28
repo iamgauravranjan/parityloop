@@ -1,0 +1,8 @@
+program.cbl is a modified copy of app/cbl/CBACT04C.cbl from AWS CardDemo
+(https://github.com/aws-samples/aws-mainframe-modernization-carddemo, commit fb78417, read on 29 December 2026),
+used under the Apache License 2.0; see LICENSE-APACHE-2.0.txt. The changes are listed at the top of program.cbl.
+AWS does not endorse ParityLoop. input.txt is made-up data written by samples/make_inputs.py, not AWS data.
+
+The NOTICE file of AWS CardDemo:
+
+Copyright Amazon.com, Inc. or its affiliates. All Rights Reserved.

@@ -1,6 +1,9 @@
-// The bundled synthetic samples, imported as text straight from backend/samples.
+// The bundled samples, imported as text straight from backend/samples. All input data is made up;
+// cardint is adapted from AWS CardDemo (Apache-2.0), the other programs are ours.
 import atmCobol from '../../../backend/samples/atm/program.cbl?raw'
 import atmInput from '../../../backend/samples/atm/input.txt?raw'
+import cardintCobol from '../../../backend/samples/cardint/program.cbl?raw'
+import cardintInput from '../../../backend/samples/cardint/input.txt?raw'
 import ccdueCobol from '../../../backend/samples/ccdue/program.cbl?raw'
 import ccdueInput from '../../../backend/samples/ccdue/input.txt?raw'
 import chequeCobol from '../../../backend/samples/cheque/program.cbl?raw'
@@ -23,6 +26,13 @@ export type Sample = {
 }
 
 export const samples: Sample[] = [
+  {
+    id: 'cardint',
+    title: 'Card interest (AWS CardDemo)',
+    trap: 'Open source, adapted. Last account is never updated',
+    cobol: cardintCobol,
+    input: cardintInput,
+  },
   { id: 'tds', title: 'TDS on FD interest', trap: 'Rounded twice: to the paisa, then the rupee', cobol: tdsCobol, input: tdsInput },
   { id: 'emi', title: 'Loan EMI', trap: 'Growth factor truncated every month', cobol: emiCobol, input: emiInput },
   { id: 'ccdue', title: 'Credit card dues', trap: 'Signed balance, 200 floor, late-fee slabs', cobol: ccdueCobol, input: ccdueInput },

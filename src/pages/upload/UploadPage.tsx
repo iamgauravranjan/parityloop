@@ -287,7 +287,7 @@ export default function UploadPage() {
               <h2 className="font-semibold">Try a sample</h2>
             </div>
             <p className="mt-2 text-sm text-slate-500">
-              Synthetic banking programs, each built around a classic porting trap.
+              Banking programs with made-up data, each with a classic porting trap.
             </p>
             <ul className="mt-4 space-y-2">
               {samples.map((sample) => {

@@ -17,6 +17,8 @@ VERBS = frozenset(
     'INITIALIZE INSPECT MERGE MOVE MULTIPLY OPEN PERFORM READ RELEASE RETURN REWRITE SEARCH SET SORT START '
     'STOP STRING SUBTRACT UNSTRING WRITE'.split()
 )
+# Not every END- word: data names such as END-OF-FILE start that way too.
+_SCOPE_ENDS = frozenset(f'END-{verb}' for verb in VERBS)
 _TOKEN = re.compile(r'"[^"]*"|\'[^\']*\'|\d+\.\d+|[A-Za-z0-9][\w-]*|<=|>=|<>|\*\*|\.(?=\s|$)|[^\s\w]')
 _NAME = re.compile(r'[A-Z0-9-]*[A-Z][A-Z0-9-]*')
 _NOT_NAMES = VERBS | frozenset(
@@ -193,7 +195,7 @@ def read_flow(source: str) -> Flow:
         words, at = [], start
         while at < len(tokens):
             word = tokens[at][1]
-            if word in VERBS or word in ('THEN', 'ELSE', 'WHEN', '.', 'NEXT') or word.startswith('END-'):
+            if word in VERBS or word in ('THEN', 'ELSE', 'WHEN', '.', 'NEXT') or word in _SCOPE_ENDS:
                 break
             words.append(word)
             at += 1

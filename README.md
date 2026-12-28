@@ -113,11 +113,13 @@ Gemini has not been confirmed yet: `record_gemini.py` does that and saves the re
 
 ## Samples
 
-Seven synthetic programs in `backend/samples/`, each with generated inputs and a
-hand-written reference port that matches GnuCOBOL on every record:
+Eight programs in `backend/samples/`, each with made-up inputs and hand-written Python and Java
+reference ports that match GnuCOBOL on every record. `cardint` is adapted from open source; the other
+seven are our own:
 
 | Folder | Program | What makes it hard to port |
 |---|---|---|
+| `cardint` | CARDINT | credit card interest from [AWS CardDemo](https://github.com/aws-samples/aws-mainframe-modernization-carddemo): truncated interest, signs stored in the last digit, totals carried between records, and a last account that is never updated |
 | `tds` | TDSINT | TDS on FD interest: rounded twice (paisa, then rupee), limits for seniors and no PAN |
 | `emi` | EMICALC | reducing-balance EMI, growth factor truncated to 8 decimals every month, term 0 as 1 |
 | `ccdue` | CCMINDUE | signed SIGN LEADING SEPARATE balance, 5% with a 200 floor, EVALUATE late-fee slabs |
@@ -125,6 +127,10 @@ hand-written reference port that matches GnuCOBOL on every record:
 | `atm` | ATMFEE | free-withdrawal limits by bank and city, decline fee, `PIC X(8)` status keeps its spaces |
 | `cheque` | CHQBOUNCE | returned cheque: a penalty of 10,000+ silently loses its high digit before the cap |
 | `minbal` | MINBAL | minimum-balance charge: 6% of the shortfall, capped by area, 18% GST |
+
+`cardint` is a modified copy of CardDemo's `CBACT04C` under the Apache License 2.0. The changes are listed at the
+top of the program, and the licence and notice are in its folder. The original uses indexed files, which
+ParityLoop does not support, so they were joined into one text file.
 
 All code and data in this repository are synthetic or open source.
 

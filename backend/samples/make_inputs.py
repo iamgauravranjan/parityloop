@@ -27,6 +27,12 @@ def signed_sep(paise: int) -> str:
     return ('-' if paise < 0 else '+') + num(abs(paise), 9)
 
 
+def overpunched(paise: int, width: int) -> str:
+    """S9(n)V99 with the sign in the last digit, the way GnuCOBOL stores it: 'p' to 'y' for -0 to -9."""
+    digits = num(abs(paise), width)
+    return digits[:-1] + chr(ord('p') + int(digits[-1])) if paise < 0 else digits
+
+
 def emi(rng: random.Random) -> list[str]:
     # principal in paise, annual rate x100 (10.50% -> 1050), months
     edges = [
@@ -203,7 +209,57 @@ def tds(rng: random.Random) -> list[str]:
     return rows
 
 
-MAKERS = {'emi': emi, 'ccdue': ccdue, 'rd': rd, 'atm': atm, 'cheque': cheque, 'minbal': minbal, 'tds': tds}
+def cardint(rng: random.Random) -> list[str]:
+    """Several balances per account, in account order: kind, category, balance, group rate or None, default rate."""
+    edges = [
+        [('01', 1, 100000, 1500, 1500)],  # 1,000.00 at 15%: 12.50
+        [('01', 1, 100079, 1500, 1500), ('01', 2, -25050, 2500, 1500)],  # 12.509... is cut to 12.50; a credit balance
+        [('01', 1, 99999, None, 1899)],  # no rate for this group: the default applies
+        [('07', 1, 500000, 0, 1500), ('01', 3, 1, 2500, 1500)],  # 0% group rate; 1 paisa earns 0.00
+        [('01', 1, 0, 1500, 1500)],
+    ]
+    rows = []
+    account = 0
+    while len(rows) < COUNT:
+        if account < len(edges):
+            balances = edges[account]
+        else:
+            balances = [
+                (
+                    rng.choice(['01', '01', '02', '07']),
+                    category,
+                    rng.choice([1, 1, 1, 1, -1]) * rng.randint(100, 50000000),
+                    rng.choice([1500, 2500, 0, None, rng.randint(1200, 4200)]),
+                    1500,
+                )
+                for category in range(1, rng.randint(1, 4) + 1)
+            ]
+        account += 1
+        current = rng.choice([1, 1, 1, -1]) * rng.randint(0, 80000000)
+        for kind, category, balance, rate, default in balances:
+            rows.append(
+                num(account, 11)
+                + kind
+                + num(category, 4)
+                + overpunched(balance, 11)
+                + overpunched(current, 12)
+                + ('N' if rate is None else 'Y')
+                + num(rate or 0, 6)
+                + num(default, 6)
+            )
+    return rows[:COUNT]
+
+
+MAKERS = {
+    'cardint': cardint,
+    'emi': emi,
+    'ccdue': ccdue,
+    'rd': rd,
+    'atm': atm,
+    'cheque': cheque,
+    'minbal': minbal,
+    'tds': tds,
+}
 
 
 def main() -> None:
