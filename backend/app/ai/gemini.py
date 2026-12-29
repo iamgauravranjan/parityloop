@@ -2,7 +2,7 @@
 
 Configured from the environment:
   GEMINI_API_KEY   required
-  GEMINI_MODEL     optional, default gemini-3.8-flash
+  GEMINI_MODEL     optional, default gemini-3.5-flash-lite
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ try:  # google-genai 3.x sends requests with httpx2; older versions use httpx
 except ImportError:  # pragma: no cover
     NETWORK_ERRORS = (httpx.HTTPError, OSError)
 
-DEFAULT_MODEL = 'gemini-3.8-flash'
+DEFAULT_MODEL = 'gemini-3.5-flash-lite'  # its free tier allows more runs a day than gemini-3.8-flash
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 ATTEMPTS = 5  # waits of 2, 4, 8 and 16 seconds: overload (503) often clears within that
 GIVE_UP_AFTER = 150.0  # seconds for one call including retries
@@ -49,11 +49,12 @@ class Price:
     output_per_million: Decimal  # output includes thinking tokens
 
 
-# Paid-tier list prices from ai.google.dev/pricing, checked 2026-12-13. The latest entry
+# Paid-tier list prices from ai.google.dev/pricing, checked 2026-12-13 (Flash-Lite 2026-12-29). The latest entry
 # whose start date has passed applies. Unknown models are costed at 0 (logged).
 PRICES = [
     Price('gemini-3.8-flash', date(2000, 1, 1), Decimal('0.75'), Decimal('3.75')),
     Price('gemini-3.8-flash', date(2027, 1, 1), Decimal('1.50'), Decimal('7.50')),
+    Price('gemini-3.5-flash-lite', date(2000, 1, 1), Decimal('0.30'), Decimal('2.50')),
     Price('gemini-4-carbon', date(2000, 1, 1), Decimal('4.00'), Decimal('20.00')),
 ]
 
@@ -73,6 +74,12 @@ def cost_of(model: str, input_tokens: int, output_tokens: int, today: date | Non
     return (
         Decimal(input_tokens) * price.input_per_million + Decimal(output_tokens) * price.output_per_million
     ) / million
+
+
+def thinking_for(model: str) -> types.ThinkingConfig | None:
+    """Flash-Lite hardly thinks unless asked, and then repeats its mistakes when repairing."""
+    level = os.environ.get('GEMINI_THINKING') or ('medium' if 'flash-lite' in model else '')
+    return types.ThinkingConfig(thinking_level=level.upper()) if level else None
 
 
 FENCE = re.compile(r'^\s*```(?:python|py|java)?\s*\n(.*?)\n\s*```\s*$', re.DOTALL)
@@ -107,6 +114,7 @@ class GeminiModernizer:
             system_instruction=system,
             response_mime_type='application/json',
             response_json_schema=schema,
+            thinking_config=thinking_for(self.model),
         )
         last_error: AIError | None = None
         first_try = time.monotonic()

@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from app.ai.gemini import ATTEMPTS, GeminiModernizer, clean_code, cost_of
+from app.ai import prompts
+from app.ai.gemini import ATTEMPTS, GeminiModernizer, clean_code, cost_of, thinking_for
 from app.ai.interface import AIError, Analysis, Translation, Usage
 from app.config import settings
 from app.pipeline import cobol_outputs, repair_loop
@@ -267,3 +268,20 @@ def test_unexpected_sdk_error_becomes_unavailable():
     with pytest.raises(AIError) as caught:
         m.one_shot('X')
     assert caught.value.code == 'GEMINI_UNAVAILABLE'
+
+
+def test_flash_lite_is_asked_to_think(monkeypatch):
+    monkeypatch.delenv('GEMINI_THINKING', raising=False)
+    assert thinking_for('gemini-3.8-flash') is None
+    assert thinking_for('gemini-3.5-flash-lite').thinking_level.value == 'MEDIUM'
+    monkeypatch.setenv('GEMINI_THINKING', 'high')
+    assert thinking_for('gemini-3.5-flash-lite').thinking_level.value == 'HIGH'
+
+
+def test_flash_lite_has_a_price():
+    assert cost_of('gemini-3.5-flash-lite', 1_000_000, 1_000_000) == Decimal('2.80')
+
+
+def test_java_instructions_use_the_java_helper_names():
+    assert 'cobol_decimal' not in prompts.JAVA_SYSTEM_PORTER
+    assert 'CobolDecimal.compute(value, 2, true, 4, false)' in prompts.JAVA_SYSTEM_PORTER

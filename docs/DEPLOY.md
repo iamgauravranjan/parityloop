@@ -30,7 +30,7 @@ gcloud secrets add-iam-policy-binding gemini-api-key --member="serviceAccount:PR
 From the repository root:
 
 ```powershell
-gcloud run deploy parityloop --source . --region asia-south1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest --set-env-vars GEMINI_MODEL=gemini-3.8-flash --memory 2Gi --cpu 2 --max-instances 1 --no-cpu-throttling --timeout 300
+gcloud run deploy parityloop --source . --region asia-south1 --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest --set-env-vars GEMINI_MODEL=gemini-3.5-flash-lite --memory 2Gi --cpu 2 --max-instances 1 --no-cpu-throttling --timeout 300
 ```
 
 Why these flags:
@@ -50,7 +50,7 @@ Why these flags:
 curl https://YOUR-SERVICE-URL/api/v1/health
 ```
 
-Expect `{"ok":true,"cobc":true,"ai":"gemini-3.8-flash","ai_mode":"gemini"}`. `ai_mode` reads
+Expect `{"ok":true,"cobc":true,"ai":"gemini-3.5-flash-lite","ai_mode":"gemini"}`. `ai_mode` reads
 `offline_fake` when the secret is missing.
 
 ## Compare page numbers

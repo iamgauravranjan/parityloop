@@ -33,10 +33,17 @@ COBOL rules that ports usually get wrong:
 - ROUNDED rounds half away from zero. Without ROUNDED, results are truncated toward zero.
 - Storing a result into a field that is too small silently drops the high-order digits,
   unless the statement has ON SIZE ERROR (then the target keeps its old value and the
-  SIZE ERROR branch runs).
+  SIZE ERROR branch runs). So every COMPUTE, ADD, SUBTRACT, MULTIPLY and DIVIDE must also be
+  given the integer digits of its target field, even when an overflow looks impossible: for a
+  target PIC 9(4)V99 write cobol_decimal.compute(value, 2, rounded=True, int_digits=4), with
+  rounded=False when the statement has no ROUNDED. IF statements after it see the stored value.
 - MOVE to a numeric field truncates extra decimals and drops high-order digits; MOVE to an
   unsigned field drops the sign.
 - Implied decimal point: PIC 9(7)V99 is 9 digits in the record, the last 2 are decimals.
+  S and V take no character in the record, so PIC S9(7)V99 is also 9 characters. The digits
+  argument of cobol_decimal.parse_display is the total, decimals included: PIC S9(7)V99 is
+  cobol_decimal.parse_display(text, 9, 2, signed=True). In compute, move and format_display,
+  int_digits counts only the digits before the V (7 here).
 - DIVIDE ... REMAINDER, PERFORM VARYING, EVALUATE and nested IF follow COBOL semantics;
   intermediate fields keep only the digits their PIC allows.
 - Numeric-edited output (Z, -, +, $, comma, CR, DB, *) must be produced with
@@ -179,9 +186,16 @@ JAVA_SYSTEM_PORTER = (
     'input. You follow COBOL semantics, not what the code seems to intend.\n\n'
     + JAVA_IO_CONVENTION
     + '\n'
-    + COBOL_RULES.replace('cobol_decimal.format_edited', 'CobolDecimal.formatEdited').replace(
-        'cobol_decimal.format_display', 'CobolDecimal.formatDisplay'
+    + COBOL_RULES.replace('cobol_decimal.format_edited', 'CobolDecimal.formatEdited')
+    .replace('cobol_decimal.format_display', 'CobolDecimal.formatDisplay')
+    .replace(
+        'cobol_decimal.compute(value, 2, rounded=True, int_digits=4)', 'CobolDecimal.compute(value, 2, true, 4, false)'
     )
+    .replace('rounded=False', 'false for the third argument')
+    .replace('cobol_decimal.parse_display(text, 9, 2, signed=True)', 'CobolDecimal.parseDisplay(text, 9, 2, true)')
+    .replace('cobol_decimal.parse_display', 'CobolDecimal.parseDisplay')
+    .replace('format_display,', 'formatDisplay,')
+    .replace('int_digits counts', 'intDigits counts')
 )
 
 

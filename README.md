@@ -62,7 +62,7 @@ Everything about a run is kept in one SQLite database, `backend/.work/parityloop
 
 ## Where Gemini is used
 
-One model powers every AI feature: `GEMINI_MODEL` in `backend/.env`, default `gemini-3.8-flash`. The
+One model powers every AI feature: `GEMINI_MODEL` in `backend/.env`, default `gemini-3.5-flash-lite`. The
 header of the app shows the model that is active.
 
 | Feature | Gemini | Calls per run |
@@ -75,7 +75,7 @@ header of the app shows the model that is active.
 | One-shot baseline for the Compare page | yes | only in the evaluation |
 | Parity, trap scanner, branch coverage, boundary tests, shrinking, money impact, report | no: GnuCOBOL and our own code | 0 |
 
-So a run makes 3 to 7 calls, plus retries when Gemini is busy. The free tier allows 20 requests a day.
+So a run makes 3 to 7 calls, plus retries when Gemini is busy. The free daily limit depends on the model (`gemini-3.8-flash`: 20 requests; Google does not publish the Flash-Lite figure, see aistudio.google.com/rate-limit). `GEMINI_THINKING` (low, medium, high) sets how long the model thinks; Flash-Lite defaults to medium.
 Without a key an offline fake answers instead. It can only port the bundled samples, and the app shows a
 banner while it is active.
 
