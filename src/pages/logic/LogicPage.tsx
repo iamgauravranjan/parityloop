@@ -41,7 +41,10 @@ function LogicMatch({ job }: { job: Job }) {
 }
 
 function Report({ job, report }: { job: Job; report: LogicReport }) {
+  // Such a rule has no output of its own to compare, whether or not records ran it.
+  const unlinked = report.rules.filter((rule) => rule.status === 'not_tested' && rule.fields.length === 0).length
   const tested = report.rules.filter((rule) => rule.status !== 'not_tested')
+  const untested = report.rules.length - tested.length - unlinked
   const passed = tested.filter((rule) => rule.status === 'passed').length
   const found = report.boundaries.filter((b) => b.status !== 'not_found').length
   const generated = report.generated
@@ -52,7 +55,12 @@ function Report({ job, report }: { job: Job; report: LogicReport }) {
           icon="check"
           label="Rules passed"
           value={`${passed} of ${report.rules.length}`}
-          hint={tested.length < report.rules.length ? `${report.rules.length - tested.length} not tested by any record` : 'every rule was tested'}
+          hint={
+            [
+              unlinked ? `${unlinked} not linked to an output` : null,
+              untested ? `${untested} not tested by any record` : null,
+            ].filter(Boolean).join(', ') || 'every rule was tested'
+          }
           tone={passed < tested.length ? 'bad' : passed === report.rules.length ? 'good' : 'warn'}
         />
         <StatTile
@@ -106,7 +114,7 @@ function Heading({ title, hint }: { title: string; hint: string }) {
 }
 
 function ruleResult(rule: RuleCheck) {
-  if (rule.status === 'not_tested') return <Pill>not tested</Pill>
+  if (rule.status === 'not_tested') return <Pill>{rule.fields.length ? 'not tested' : 'not linked to an output'}</Pill>
   if (rule.status === 'failed') return <Pill tone="rose">{`differs on ${rule.failed_records} of ${rule.records} records`}</Pill>
   return <Pill tone="emerald">{`passed on ${rule.records} records`}</Pill>
 }
@@ -145,7 +153,11 @@ function RuleMap({ job, rules }: { job: Job; rules: RuleCheck[] }) {
             </span>
             {rule.fields.length > 0 ? (
               <span className="mt-1 block text-xs text-neutral-500">Changes: {rule.fields.join(', ')}</span>
-            ) : null}
+            ) : (
+              <span className="mt-1 block text-xs text-neutral-500">
+                These lines set no output themselves, so they cannot be scored alone. See Branch coverage for the paths that ran.
+              </span>
+            )}
           </button>
         ))}
       </div>

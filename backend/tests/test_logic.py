@@ -36,6 +36,17 @@ def test_flow_finds_branches_and_output_fields():
     assert flow.fields_for([gst.line]) == ['GST', 'BALANCE']  # GST does not change the penalty
 
 
+def test_a_rule_that_only_starts_a_paragraph_is_followed_into_it():
+    source, records = load(settings.samples_dir / 'cardint')
+    flow = read_flow(source)
+    line = next(n for n, text in enumerate(source.split('\n'), 1) if 'IF DIS-INT-RATE NOT = 0' in text)
+    assert flow.fields_for([line, line + 1, line + 2]) == ['INTEREST', 'ACCT-INTEREST', 'UPDATED-BALANCE']
+    read = next(s.line for s in flow.statements if s.verb == 'READ')
+    assert flow.fields_for([read]) == []  # sets no output, and starts nothing that does
+    names = [name for name, _ in flow.paragraphs]
+    assert names[0] == '1000-TCATBALF-GET-NEXT' and len(names) == 5
+
+
 @needs_cobc
 @pytest.mark.parametrize('name', SAMPLES)
 def test_reference_ports_pass_the_generated_tests(name, tmp_path):

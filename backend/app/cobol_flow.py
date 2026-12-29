@@ -69,20 +69,29 @@ class Flow:
     statements: list[Statement]
     outputs: dict[str, set[str]]  # output field name -> data items displayed for it
     declared: dict[int, str]  # DATA DIVISION line -> item name
+    paragraphs: list[tuple[str, int]] = field(default_factory=list)  # name -> index of its first statement
 
     def fields_for(self, lines: list[int]) -> list[str]:
-        """Output fields that the code on these lines can change."""
+        """Output fields that the code on these lines can change.
+
+        Lines that only decide whether to PERFORM a paragraph change nothing themselves, so then the
+        paragraphs they start are followed.
+        """
         wanted = set(lines)
         chosen = {
             i for i, d in enumerate(self.decisions) if d.line in wanted or any(b.line in wanted for b in d.branches)
         }
         reached: set[str] = {self.declared[n] for n in wanted if n in self.declared}
+        inside: list[Statement] = []
         for s in self.statements:
             on_line = any(s.line <= n <= s.last_line for n in wanted)
             if on_line or any(d in chosen for d, _ in s.parents):
+                inside.append(s)
                 reached |= s.targets
                 if s.verb == 'DISPLAY' and on_line:
                     reached |= s.sources
+        if not reached:
+            reached = {t for s in self._performed(inside) for t in s.targets}
         changed = True
         while changed:
             changed = False
@@ -91,6 +100,26 @@ class Flow:
                     reached |= s.targets
                     changed = True
         return [name for name, items in self.outputs.items() if items & reached]
+
+    def _performed(self, statements: list[Statement]) -> list[Statement]:
+        """Everything run by the PERFORMs among these statements, however deep."""
+        names = [name for name, _ in self.paragraphs]
+        found: list[Statement] = []
+        queue, seen = list(statements), set()
+        while queue:
+            s = queue.pop()
+            words = s.words if s.verb == 'PERFORM' else []
+            if not words or words[0] not in names or words[0] in seen:
+                continue
+            seen.add(words[0])
+            first = last = names.index(words[0])
+            if words[1:2] and words[1] in ('THRU', 'THROUGH') and words[2:3] and words[2] in names:
+                last = max(first, names.index(words[2]))
+            end = self.paragraphs[last + 1][1] if last + 1 < len(self.paragraphs) else len(self.statements)
+            body = self.statements[self.paragraphs[first][1] : end]
+            found += body
+            queue += body
+        return found
 
 
 def _names(words: list[str]) -> set[str]:
@@ -176,6 +205,7 @@ def read_flow(source: str) -> Flow:
 
     decisions: list[Decision] = []
     statements: list[Statement] = []
+    paragraphs: list[tuple[str, int]] = []
     # Open IF / EVALUATE / SEARCH blocks: [kind, decision index or -1, current branch index or -1]
     stack: list[list] = []
     i = 0
@@ -244,6 +274,14 @@ def read_flow(source: str) -> Flow:
             elif word == 'SEARCH':
                 stack.append(['SEARCH', -1, -1])
             i = end
+        elif (
+            not stack
+            and word not in _SCOPE_ENDS
+            and re.fullmatch(r'[\w-]+', word)
+            and tokens[i : i + 1]
+            and tokens[i][1] in ('.', 'SECTION')
+        ):
+            paragraphs.append((word, len(statements)))
 
     for d in decisions:
         if d.kind == 'IF':
@@ -263,4 +301,4 @@ def read_flow(source: str) -> Flow:
             d = decisions[index]
             if s.targets:
                 s.sources |= _names(re.findall(r'[\w-]+', d.condition + ' ' + d.branches[branch].label))
-    return Flow(decisions, statements, _outputs(statements), declared)
+    return Flow(decisions, statements, _outputs(statements), declared, paragraphs)
