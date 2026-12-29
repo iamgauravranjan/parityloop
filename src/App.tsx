@@ -13,6 +13,7 @@ import ReviewPage from './pages/review/ReviewPage'
 import ParityPage from './pages/parity/ParityPage'
 import AttemptsPage from './pages/attempts/AttemptsPage'
 import NotFoundPage from './pages/NotFoundPage'
+import VerifyPage from './pages/verify/VerifyPage'
 import ComparePage from './pages/compare/ComparePage'
 
 export default function App() {
@@ -30,6 +31,8 @@ export default function App() {
             <Route path="/jobs/:jobId/review" element={<ReviewPage />} />
             <Route path="/jobs/:jobId/parity" element={<ParityPage />} />
             <Route path="/jobs/:jobId/attempts" element={<AttemptsPage />} />
+            <Route path="/jobs/:jobId/verify" element={<VerifyPage />} />
+            <Route path="/verify" element={<VerifyPage />} />
             <Route path="/runs" element={<RunsPage />} />
             <Route path="/activity" element={<ActivityPage />} />
             <Route path="/compare" element={<ComparePage />} />

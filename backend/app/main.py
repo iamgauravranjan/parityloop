@@ -34,6 +34,8 @@ from .models import (
     ReviewRequest,
     RunOutputs,
     SourceFiles,
+    Verification,
+    VerifyRequest,
 )
 from .parity import compare
 from .people import SignedIn
@@ -43,6 +45,7 @@ from .runners.python import run_python
 from .runs import run_files
 from .store import JobStore
 from .validation import check_cobol, check_records
+from .verify import verify
 
 logging.basicConfig(level=logging.INFO)
 
@@ -168,6 +171,15 @@ def get_report_json(job_id: str, person: SignedIn) -> JSONResponse:
 @app.get('/api/v1/jobs/{job_id}/report.html')
 def get_report_html(job_id: str, person: SignedIn) -> HTMLResponse:
     return HTMLResponse(render_html(_report(job_id, person)))
+
+
+@app.post('/api/v1/jobs/{job_id}/verify', response_model=Verification)
+def verify_job(job_id: str, body: VerifyRequest, person: SignedIn) -> Verification:
+    """Runs the COBOL and the chosen port again, from nothing, and returns the evidence."""
+    job = open_job(job_id, person)
+    if job.status != 'done':
+        raise ApiError('INVALID_INPUT', 'Only a finished run can be verified.')
+    return verify(job, run_files(job_id, settings).records(), body.target, body.own_record or None, settings)
 
 
 def check_edit(job_id: str, code: str) -> None:

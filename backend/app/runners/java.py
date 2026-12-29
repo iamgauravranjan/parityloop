@@ -10,6 +10,7 @@ from pathlib import Path
 
 from ..config import Settings
 from ..errors import ApiError
+from .process import execute
 
 
 @dataclass
@@ -48,10 +49,9 @@ def _compile(code: str, settings: Settings) -> Path:
     source = cache / 'Ported.java'
     source.write_text(code, encoding='utf-8')
     try:
-        result = subprocess.run(
+        result = execute(
+            'Compile the Java',
             [javac, '--release', '21', '-d', str(cache), str(settings.runtime_dir / 'CobolDecimal.java'), str(source)],
-            capture_output=True,
-            text=True,
             timeout=settings.compile_timeout,
             env=_minimal_env(),
         )
@@ -70,10 +70,9 @@ def run_java(code: str, input_path: Path, settings: Settings) -> JavaRun:
     try:
         cache = _compile(code, settings)
         _, java = java_tools(settings)
-        result = subprocess.run(
+        result = execute(
+            'Run the Java',
             [java, '-Xmx128m', '-cp', str(cache), 'Ported', str(input_path.resolve())],
-            capture_output=True,
-            text=True,
             timeout=settings.run_timeout,
             cwd=cache,
             env=_minimal_env(),

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..config import Settings
+from .process import execute
 
 SHIM = r"""
 import importlib.util, sys, traceback
@@ -56,10 +57,9 @@ def run_python(code: str, input_path: Path, settings: Settings) -> PythonRun:
         shim = Path(tmp) / 'shim.py'
         shim.write_text(SHIM, encoding='utf-8')
         try:
-            result = subprocess.run(
+            result = execute(
+                'Run the Python',
                 [sys.executable, '-I', str(shim), str(settings.runtime_dir), str(module), str(input_path)],
-                capture_output=True,
-                text=True,
                 timeout=settings.run_timeout,
                 cwd=tmp,
             )

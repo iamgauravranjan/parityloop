@@ -10,6 +10,7 @@ from pathlib import Path
 from ..cobol_source import InputFile, read_input_file
 from ..config import Settings
 from ..errors import ApiError
+from .process import execute
 
 
 def compile_program(source: str, settings: Settings, trace: bool = False) -> Path:
@@ -28,10 +29,9 @@ def compile_program(source: str, settings: Settings, trace: bool = False) -> Pat
     src = build / 'program.cbl'
     src.write_text(source, encoding='utf-8', newline='\n')
     try:
-        result = subprocess.run(
+        result = execute(
+            'Compile the COBOL',
             [settings.cobc, '-x', *(['-ftraceall'] if trace else []), '-o', str(exe), str(src)],
-            capture_output=True,
-            text=True,
             timeout=settings.compile_timeout,
             env=settings.cobol_env(),
             cwd=build,
@@ -85,11 +85,10 @@ def run_program(
     if trace_to is not None:  # one 'line|statement' per executed statement
         env |= {'COB_SET_TRACE': 'Y', 'COB_TRACE_FILE': str(trace_to.resolve()), 'COB_TRACE_FORMAT': '%L|%S'}
     try:
-        result = subprocess.run(
+        result = execute(
+            'Run the COBOL',
             [str(exe)],
             stdin=subprocess.DEVNULL,  # an ACCEPT must not wait for a keyboard
-            capture_output=True,
-            text=True,
             timeout=timeout or settings.run_timeout,
             env=env,
             cwd=input_path.parent,

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createJob, getActivity, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, reviewJob } from './client'
+import { createJob, getActivity, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, reviewJob, verifyCode } from './client'
 import type { ApiRequestError } from './client'
-import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs, Verification, VerifyTarget } from './schemas'
 
 export function useJob(jobId: string | undefined) {
   return useQuery<Job, ApiRequestError>({
@@ -71,6 +71,12 @@ export function useReviewJob() {
     onSuccess: (job) => {
       queryClient.setQueryData(['job', job.job_id], job)
     },
+  })
+}
+
+export function useVerify() {
+  return useMutation<Verification, ApiRequestError, { jobId: string; target: VerifyTarget; ownRecord?: string }>({
+    mutationFn: ({ jobId, target, ownRecord }) => verifyCode(jobId, target, ownRecord),
   })
 }
 

@@ -58,6 +58,7 @@ export default function Layout() {
           <NavItem to="/" end label="Upload" icon="upload" />
           <NavItem to="/runs" label={session?.role === 'admin' ? 'All runs' : 'My runs'} icon="table" />
           {session?.role === 'admin' ? <NavItem to="/activity" label="Activity" icon="clock" /> : null}
+          <NavItem to={jobBase ? `${jobBase}/verify` : '/verify'} label="Verify new code" icon="shield" />
           <NavItem to="/compare" label="Compare" icon="chart" />
           {jobBase ? (
             <>

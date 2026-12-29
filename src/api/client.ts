@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 import { getSession } from '../auth/session'
-import { activityListSchema, apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema } from './schemas'
-import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs } from './schemas'
+import { activityListSchema, apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema, verificationSchema } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs, Verification, VerifyTarget } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -119,6 +119,14 @@ export function reviewJob(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ decision, edited_code: editedCode }),
+  })
+}
+
+export function verifyCode(jobId: string, target: VerifyTarget, ownRecord?: string): Promise<Verification> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/verify`, verificationSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target, own_record: ownRecord }),
   })
 }
 

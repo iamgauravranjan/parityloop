@@ -32,7 +32,7 @@ export default function OutputsPanel({ jobId, javaStatus }: { jobId: string; jav
   )
 }
 
-function OutputLine({ line, diffFields, side }: { line: string | null; diffFields: string[]; side: 'cobol' | 'port' }) {
+export function OutputLine({ line, diffFields, side }: { line: string | null; diffFields: string[]; side: 'cobol' | 'port' }) {
   if (line === null) return <span className="font-sans italic text-rose-700">no output</span>
   return splitLine(line, diffFields).map((part, index) => (
     <span key={index}>

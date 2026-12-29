@@ -300,3 +300,38 @@ export type JobCreated = z.infer<typeof jobCreatedSchema>
 export type Health = z.infer<typeof healthSchema>
 export type EvalRow = z.infer<typeof evalRowSchema>
 export type Evaluation = z.infer<typeof evaluationSchema>
+
+export const verificationSchema = z.object({
+  target: z.enum(['python', 'java']),
+  checked_at: z.string(),
+  code_sha256: z.string(),
+  cobol_runtime: z.string(),
+  port_runtime: z.string(),
+  records: z.number().int(),
+  matched: z.number().int(),
+  error: z.string().nullable(),
+  steps: z.array(
+    z.object({
+      label: z.string(),
+      command: z.string(),
+      pid: z.number().int(),
+      started_at: z.string(),
+      seconds: z.number(),
+      exit_code: z.number().int().nullable(),
+    }),
+  ),
+  rows: z.array(
+    z.object({
+      record: z.number().int(),
+      input: z.string(),
+      cobol: z.string().nullable(),
+      output: z.string().nullable(),
+      match: z.boolean(),
+      diff_fields: z.array(z.string()),
+      own: z.boolean(),
+    }),
+  ),
+})
+
+export type Verification = z.infer<typeof verificationSchema>
+export type VerifyTarget = Verification['target']

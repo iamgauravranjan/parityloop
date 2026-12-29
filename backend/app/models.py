@@ -211,6 +211,47 @@ class JavaPort(BaseModel):
     error: ApiErrorBody | None = None  # set when status is error
 
 
+class VerifyRequest(BaseModel):
+    target: Literal['python', 'java']
+    own_record: str | None = None  # one extra record typed by the person checking
+
+
+class VerifyStep(BaseModel):
+    """One process that was really started."""
+
+    label: str
+    command: str
+    pid: int
+    started_at: str
+    seconds: float
+    exit_code: int | None  # None when it was stopped for taking too long
+
+
+class VerifyRow(BaseModel):
+    record: int
+    input: str
+    cobol: str | None
+    output: str | None
+    match: bool
+    diff_fields: list[str]
+    own: bool
+
+
+class Verification(BaseModel):
+    """A fresh run of the COBOL and one port, with the evidence that it happened."""
+
+    target: Literal['python', 'java']
+    checked_at: str
+    code_sha256: str
+    cobol_runtime: str
+    port_runtime: str
+    records: int
+    matched: int
+    error: str | None
+    steps: list[VerifyStep]
+    rows: list[VerifyRow]  # the first few, every mismatch up to a limit, and the person's own record
+
+
 class Review(BaseModel):
     state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
     edited_code: str | None = None

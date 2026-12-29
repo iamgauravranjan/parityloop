@@ -31,11 +31,22 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
   await expect(outputs.getByTestId('output-row')).toHaveCount(50)
   await expect(outputs.getByTestId('output-row').first()).toContainText('FDA0000')
 
-  await page.getByRole('navigation').first().getByRole('link', { name: 'Code' }).click()
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Code', exact: true }).click()
   await expect(page.getByLabel('Java code').getByText('200 of 200 test inputs matched')).toBeVisible({ timeout: 110_000 })
   await expect(page.getByLabel('Java code')).toContainText('CobolDecimal')
   await expect(outputs.getByText('Java matches 200 of 200')).toBeVisible()
   await expect(outputs.getByTestId('java-output').first()).toBeVisible()
+
+  // Both ports are started again for real, with a record nobody has run before.
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Verify new code' }).click()
+  const record = (await readFile(`${sample}/input.txt`, 'utf8')).split(/\r?\n/)[4]
+  await page.getByLabel('Add your own test record (optional)').fill(record)
+  for (const [name, steps] of [['Python', 3], ['Java', 4]] as const) {
+    await page.getByRole('button', { name: `Verify ${name}` }).click()
+    await expect(page.getByRole('heading', { name: `${name} verified on 201 test inputs just now` })).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByTestId('verify-step')).toHaveCount(steps)
+    await expect(page.getByTestId('verify-step').last()).toContainText(`Run the ${name}`)
+  }
 
   await page.getByRole('navigation').first().getByRole('link', { name: 'Traps' }).click()
   const trap = page.getByTestId('trap-card').first()

@@ -273,6 +273,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Compile and run the COBOL and one port again, now, and return the evidence */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyRequest"];
+                };
+            };
+            responses: {
+                /** @description The processes that were started and what they printed. Mismatches are a result, not an error. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Verification"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -658,6 +702,51 @@ export interface components {
             decided_at?: string;
             /** @description Name typed at sign-in; not verified */
             decided_by?: string;
+        };
+        VerifyRequest: {
+            /** @enum {string} */
+            target: "python" | "java";
+            /** @description One extra input record to run after the uploaded ones */
+            own_record?: string | null;
+        };
+        VerifyStep: {
+            label: string;
+            /** @description File names only */
+            command: string;
+            pid: number;
+            /** Format: date-time */
+            started_at: string;
+            seconds: number;
+            /** @description Null when stopped for taking too long */
+            exit_code: number | null;
+        };
+        VerifyRow: {
+            record: number;
+            input: string;
+            cobol: string | null;
+            /** @description What the verified port printed */
+            output: string | null;
+            match: boolean;
+            diff_fields: string[];
+            /** @description True for the record typed by the person checking */
+            own: boolean;
+        };
+        Verification: {
+            /** @enum {string} */
+            target: "python" | "java";
+            /** Format: date-time */
+            checked_at: string;
+            code_sha256: string;
+            cobol_runtime: string;
+            port_runtime: string;
+            /** @description Uploaded records plus the person's own record */
+            records: number;
+            matched: number;
+            /** @description Set when the port did not compile */
+            error: string | null;
+            steps: components["schemas"]["VerifyStep"][];
+            /** @description The first few records, mismatches up to a limit, and the person's own record */
+            rows: components["schemas"]["VerifyRow"][];
         };
         ReviewRequest: {
             /** @enum {string} */

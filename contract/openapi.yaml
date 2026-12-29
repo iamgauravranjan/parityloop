@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.8.0
+  version: 1.9.0
   description: >
     Every jobs and activity request needs the headers X-User-Name (percent-encoded) and X-User-Role. They come from a
     demo sign-in without a password, so the roles organise what people see; they do not protect real data.
@@ -115,6 +115,27 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/verify:
+    post:
+      summary: Compile and run the COBOL and one port again, now, and return the evidence
+      parameters:
+        - name: job_id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VerifyRequest" }
+      responses:
+        "200":
+          description: The processes that were started and what they printed. Mismatches are a result, not an error.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Verification" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/jobs/{job_id}/review:
@@ -429,6 +450,50 @@ components:
         edited_code: { type: string, nullable: true }
         decided_at: { type: string, format: date-time }
         decided_by: { type: string, description: Name typed at sign-in; not verified }
+    VerifyRequest:
+      type: object
+      required: [target]
+      properties:
+        target: { type: string, enum: [python, java] }
+        own_record: { type: string, nullable: true, description: One extra input record to run after the uploaded ones }
+    VerifyStep:
+      type: object
+      required: [label, command, pid, started_at, seconds, exit_code]
+      properties:
+        label: { type: string }
+        command: { type: string, description: File names only, without server folders }
+        pid: { type: integer }
+        started_at: { type: string, format: date-time }
+        seconds: { type: number }
+        exit_code: { type: integer, nullable: true, description: Null when stopped for taking too long }
+    VerifyRow:
+      type: object
+      required: [record, input, cobol, output, match, diff_fields, own]
+      properties:
+        record: { type: integer }
+        input: { type: string }
+        cobol: { type: string, nullable: true }
+        output: { type: string, nullable: true, description: What the verified port printed }
+        match: { type: boolean }
+        diff_fields: { type: array, items: { type: string } }
+        own: { type: boolean, description: True for the record typed by the person checking }
+    Verification:
+      type: object
+      required: [target, checked_at, code_sha256, cobol_runtime, port_runtime, records, matched, error, steps, rows]
+      properties:
+        target: { type: string, enum: [python, java] }
+        checked_at: { type: string, format: date-time }
+        code_sha256: { type: string }
+        cobol_runtime: { type: string }
+        port_runtime: { type: string }
+        records: { type: integer, description: Uploaded records plus the person's own record }
+        matched: { type: integer }
+        error: { type: string, nullable: true, description: Set when the port did not compile, crashed or timed out }
+        steps: { type: array, items: { $ref: "#/components/schemas/VerifyStep" } }
+        rows:
+          type: array
+          description: The first few records, mismatches up to a limit, and the person's own record
+          items: { $ref: "#/components/schemas/VerifyRow" }
     ReviewRequest:
       type: object
       required: [decision]
