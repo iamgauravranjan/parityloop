@@ -2,6 +2,7 @@ import { defineConfig } from '@playwright/test'
 
 export default defineConfig({
   testDir: './tests',
+  timeout: 90_000, // the first page load is slow while the dev server warms up
   webServer: {
     command: 'npm run dev',
     url: 'http://localhost:5173',
