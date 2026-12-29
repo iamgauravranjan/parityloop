@@ -1,0 +1,112 @@
+[
+  {
+    "name": "Smallest penalty",
+    "why": "0.25% of 1,00,000 is 250, raised to the 350 minimum.",
+    "input": "TEST001010000000005000000F00",
+    "expected": {
+      "CHEQUE": "TEST001",
+      "PENALTY": "350.00",
+      "GST": "63.00",
+      "BALANCE": "49587.00"
+    }
+  },
+  {
+    "name": "Penalty between the limits",
+    "why": "0.25% of 2,00,000 is 500.",
+    "input": "TEST002020000000001000000F00",
+    "expected": {
+      "CHEQUE": "TEST002",
+      "PENALTY": "500.00",
+      "GST": "90.00",
+      "BALANCE": "9410.00"
+    }
+  },
+  {
+    "name": "Largest penalty",
+    "why": "0.25% of 5,00,000 is 1,250, cut to the 750 limit.",
+    "input": "TEST003050000000002000000F00",
+    "expected": {
+      "CHEQUE": "TEST003",
+      "PENALTY": "750.00",
+      "GST": "135.00",
+      "BALANCE": "19115.00"
+    }
+  },
+  {
+    "name": "Second return this year",
+    "why": "350 plus 250 for a repeat.",
+    "input": "TEST004010000000000500000F02",
+    "expected": {
+      "CHEQUE": "TEST004",
+      "PENALTY": "600.00",
+      "GST": "108.00",
+      "BALANCE": "4292.00"
+    }
+  },
+  {
+    "name": "First return, no repeat charge",
+    "why": "The extra 250 starts at the second return.",
+    "input": "TEST005010000000000500000F01",
+    "expected": {
+      "CHEQUE": "TEST005",
+      "PENALTY": "350.00",
+      "GST": "63.00",
+      "BALANCE": "4587.00"
+    }
+  },
+  {
+    "name": "Signature mismatch",
+    "why": "A flat 150.",
+    "input": "TEST006010000000000100000S00",
+    "expected": {
+      "CHEQUE": "TEST006",
+      "PENALTY": "150.00",
+      "GST": "27.00",
+      "BALANCE": "823.00"
+    }
+  },
+  {
+    "name": "Other reason",
+    "why": "No penalty.",
+    "input": "TEST007010000000000100000T00",
+    "expected": {
+      "CHEQUE": "TEST007",
+      "PENALTY": "0.00",
+      "GST": "0.00",
+      "BALANCE": "1000.00"
+    }
+  },
+  {
+    "name": "Rounding to the paisa",
+    "why": "353.085 rounds to 353.09. GST 63.5562 rounds to 63.56.",
+    "input": "TEST008014123400000100000F00",
+    "expected": {
+      "CHEQUE": "TEST008",
+      "PENALTY": "353.09",
+      "GST": "63.56",
+      "BALANCE": "583.35"
+    }
+  },
+  {
+    "name": "Balance goes below zero",
+    "why": "100 minus 413.",
+    "input": "TEST009010000000000010000F00",
+    "expected": {
+      "CHEQUE": "TEST009",
+      "PENALTY": "350.00",
+      "GST": "63.00",
+      "BALANCE": "-313.00"
+    }
+  },
+  {
+    "name": "COBOL trap: a digit is lost",
+    "why": "0.25% of 42,40,000 is 10,600. The COBOL field holds four digits, so it keeps 0600 and the 750 limit is never reached. The new code must copy this.",
+    "input": "TEST010424000000005000000F00",
+    "expected": {
+      "CHEQUE": "TEST010",
+      "PENALTY": "600.00",
+      "GST": "108.00",
+      "BALANCE": "49292.00"
+    }
+  }
+]

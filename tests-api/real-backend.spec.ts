@@ -48,6 +48,11 @@ test('real backend: upload, repair loop, attempts, parity, accept', async ({ pag
     await expect(page.getByTestId('verify-step').last()).toContainText(`Run the ${name}`)
   }
 
+  // Answers worked out from the rules: all three programs must give them.
+  await page.getByRole('navigation').first().getByRole('link', { name: 'Test cases' }).click()
+  await page.getByRole('button', { name: /^Run all \d+ test cases$/ }).click()
+  await expect(page.getByRole('heading', { name: /^Passed: COBOL, Python, Java gave the right answer/ })).toBeVisible({ timeout: 60_000 })
+
   await page.getByRole('navigation').first().getByRole('link', { name: 'Traps' }).click()
   const trap = page.getByTestId('trap-card').first()
   await expect(trap).toContainText('final Python passed on')

@@ -313,3 +313,8 @@ def check_records_fit(records: list[str], source: str, info: InputFile) -> None:
                     f'Line {number} of the input file has "{value}" in {item.name} (columns {item.start + 1}-'
                     f'{item.start + item.length}), which must be a number (PIC {item.pic}).',
                 )
+
+
+def program_code(source: str) -> str:
+    """The program without comments and spacing, so an edited sample is not mistaken for the original."""
+    return '\n'.join(' '.join(line.split()) for _, line in code_lines(source))

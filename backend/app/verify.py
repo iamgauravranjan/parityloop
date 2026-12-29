@@ -28,7 +28,7 @@ from .runners.process import record_steps
 
 SHOWN_MATCHES = 5
 SHOWN_FAILURES = 20
-_slots = BoundedSemaphore(2)  # compilers are heavy; later requests wait their turn
+slots = BoundedSemaphore(2)  # compilers are heavy; later requests wait their turn
 
 
 @lru_cache
@@ -54,6 +54,16 @@ def first_compile_error(message: str) -> str:
     """javac's first complaint as one line, without the server's folders."""
     found = re.search(r'Ported\.java:(\d+): error: (.+)', message)
     return f'line {found[1]}: {found[2].strip()}' if found else 'it does not compile.'
+
+
+def run_fresh_port(code: str, input_path: Path, settings: Settings, target: Target) -> PortRun:
+    """Code that does not compile is a failed check with a reason, not a failed request."""
+    try:
+        return run_port(code, input_path, settings, target)
+    except ApiError as exc:
+        if exc.code != 'COMPILE_ERROR':
+            raise
+        return PortRun([], first_compile_error(exc.message))
 
 
 def check_own_record(record: str, width: int, source: str) -> None:
@@ -87,7 +97,7 @@ def verify(
 
     checked_at = datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z')
     with (
-        _slots,
+        slots,
         record_steps() as steps,
         # A virus scanner can still hold a new .exe for a moment on Windows.
         tempfile.TemporaryDirectory(dir=settings.work_dir, prefix='verify-', ignore_cleanup_errors=True) as tmp,
@@ -96,12 +106,7 @@ def verify(
         input_path = Path(tmp) / 'input.txt'
         input_path.write_text('\n'.join(records) + '\n', encoding='utf-8', newline='\n')
         cobol = CobolProgram(source, fresh).run(input_path)
-        try:
-            port = run_port(code, input_path, fresh, target)
-        except ApiError as exc:
-            if exc.code != 'COMPILE_ERROR':
-                raise
-            port = PortRun([], first_compile_error(exc.message))
+        port = run_fresh_port(code, input_path, fresh, target)
 
     result = compare(records, cobol, port.lines, port.error)
     differing: dict[int, list[str]] = {}

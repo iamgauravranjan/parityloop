@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 import { getSession } from '../auth/session'
-import { activityListSchema, apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema, verificationSchema } from './schemas'
-import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs, Verification, VerifyTarget } from './schemas'
+import { activityListSchema, apiErrorSchema, evaluationSchema, healthSchema, jobCreatedSchema, jobListSchema, jobSchema, logicReportSchema, runOutputsSchema, testCaseListSchema, testReportSchema, verificationSchema } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, OwnCase, RunOutputs, TestCaseList, TestReport, Verification, VerifyTarget } from './schemas'
 
 export class ApiRequestError extends Error {
   code: string
@@ -136,4 +136,16 @@ export function getLatestEvaluation(): Promise<Evaluation> {
 
 export function getHealth(): Promise<Health> {
   return request('/api/v1/health', healthSchema)
+}
+
+export function getTestCases(jobId: string): Promise<TestCaseList> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/test-cases`, testCaseListSchema)
+}
+
+export function runTestCases(jobId: string, own?: OwnCase): Promise<TestReport> {
+  return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/test-cases`, testReportSchema, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ own }),
+  })
 }

@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
-import { useOutputs, useRuns, useVerify } from '../../api/hooks'
+import { useParams } from 'react-router-dom'
+import { useOutputs, useVerify } from '../../api/hooks'
 import type { Job, Verification, VerifyTarget } from '../../api/schemas'
 import CodePanel from '../../components/CodePanel'
-import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
 import { Icon } from '../../components/icons'
 import JobGate from '../../components/JobGate'
 import { LoadingState } from '../../components/LoadingState'
+import PickRun from '../../components/PickRun'
+import StartedPrograms from '../../components/StartedPrograms'
 import { buttonClasses, cx } from '../../components/styles'
 import { Card, PageHeader, Pill } from '../../components/ui'
 import { OutputLine } from '../parity/OutputsPanel'
@@ -26,40 +27,9 @@ export default function VerifyPage() {
       {jobId ? (
         <JobGate key={jobId} jobId={jobId}>{(job) => <VerifyTool job={job} />}</JobGate>
       ) : (
-        <PickRun />
+        <PickRun page="verify" question="Which run do you want to verify?" />
       )}
     </>
-  )
-}
-
-function PickRun() {
-  const runs = useRuns()
-  const navigate = useNavigate()
-  if (runs.isPending) return <LoadingState label="Loading your runs..." />
-  if (runs.isError) return <ErrorState error={runs.error} onRetry={() => void runs.refetch()} />
-  const done = runs.data.jobs.filter((run) => run.status === 'done')
-  if (!done.length) {
-    return <EmptyState title="No finished runs yet" hint="Upload a COBOL program first. When the run finishes, you can verify its code here." />
-  }
-  return (
-    <Card className="max-w-2xl p-6">
-      <label htmlFor="verify-run" className="text-sm font-semibold">Which run do you want to verify?</label>
-      <select
-        id="verify-run"
-        value=""
-        onChange={(event) => void navigate(`/jobs/${encodeURIComponent(event.target.value)}/verify`)}
-        className="mt-2 w-full rounded-xl border border-neutral-300 bg-white px-3 py-2.5 text-sm"
-      >
-        <option value="" disabled>Choose a finished run</option>
-        {done.map((run) => (
-          <option key={run.job_id} value={run.job_id}>
-            {[run.program, run.records ? `${run.records} records` : null, run.created_at ? new Date(run.created_at).toLocaleString() : null, run.job_id]
-              .filter(Boolean)
-              .join(' · ')}
-          </option>
-        ))}
-      </select>
-    </Card>
   )
 }
 
@@ -232,31 +202,7 @@ function Result({ result }: { result: Verification }) {
             Each row is a real program started on the server. Verify again and the process IDs and times change.
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table aria-label="What just ran" className="w-full text-left text-sm">
-            <thead className="border-y border-neutral-200 bg-neutral-50 text-xs text-neutral-500">
-              <tr>
-                {['Step', 'Command', 'Started', 'Process ID', 'Took', 'Exit code'].map((heading) => (
-                  <th key={heading} className="px-5 py-2 font-medium whitespace-nowrap">{heading}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {result.steps.map((step) => (
-                <tr key={step.label} data-testid="verify-step" className="border-b border-neutral-100 align-top">
-                  <td className="px-5 py-3 font-medium whitespace-nowrap">{step.label}</td>
-                  <td className="min-w-56 px-5 py-3 font-mono text-xs leading-5 break-words">{step.command}</td>
-                  <td className="px-5 py-3 whitespace-nowrap tabular-nums">{new Date(step.started_at).toLocaleTimeString()}</td>
-                  <td className="px-5 py-3 tabular-nums">{step.pid}</td>
-                  <td className="px-5 py-3 whitespace-nowrap tabular-nums">{step.seconds.toFixed(2)} s</td>
-                  <td className="px-5 py-3">
-                    <Pill tone={step.exit_code === 0 ? 'emerald' : 'rose'}>{step.exit_code ?? 'stopped'}</Pill>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <StartedPrograms steps={result.steps} />
         <dl className="grid gap-x-8 gap-y-3 px-5 py-4 text-sm sm:grid-cols-2">
           <Fact label="COBOL compiler" value={result.cobol_runtime} />
           <Fact label={`${language} version`} value={result.port_runtime} />

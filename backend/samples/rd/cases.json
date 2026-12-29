@@ -1,0 +1,101 @@
+[
+  {
+    "name": "One quarter",
+    "why": "3 x 1,000, then 3% for the quarter.",
+    "input": "TEST00101000001200003",
+    "expected": {
+      "RD": "TEST001",
+      "DEPOSITED": "3000.00",
+      "INTEREST": "90.00",
+      "MATURITY": "3090.00"
+    }
+  },
+  {
+    "name": "Two quarters",
+    "why": "Interest earns interest: 90, then 3% of 6,090.",
+    "input": "TEST00201000001200006",
+    "expected": {
+      "RD": "TEST002",
+      "DEPOSITED": "6000.00",
+      "INTEREST": "272.70",
+      "MATURITY": "6272.70"
+    }
+  },
+  {
+    "name": "One month",
+    "why": "1% for one month.",
+    "input": "TEST00301000001200001",
+    "expected": {
+      "RD": "TEST003",
+      "DEPOSITED": "1000.00",
+      "INTEREST": "10.00",
+      "MATURITY": "1010.00"
+    }
+  },
+  {
+    "name": "Two months",
+    "why": "2% on 2,000.",
+    "input": "TEST00401000001200002",
+    "expected": {
+      "RD": "TEST004",
+      "DEPOSITED": "2000.00",
+      "INTEREST": "40.00",
+      "MATURITY": "2040.00"
+    }
+  },
+  {
+    "name": "A quarter and one month",
+    "why": "90, then 1% of 4,090.",
+    "input": "TEST00501000001200004",
+    "expected": {
+      "RD": "TEST005",
+      "DEPOSITED": "4000.00",
+      "INTEREST": "130.90",
+      "MATURITY": "4130.90"
+    }
+  },
+  {
+    "name": "No interest rate",
+    "why": "Only the deposits come back.",
+    "input": "TEST00601000000000012",
+    "expected": {
+      "RD": "TEST006",
+      "DEPOSITED": "12000.00",
+      "INTEREST": "0.00",
+      "MATURITY": "12000.00"
+    }
+  },
+  {
+    "name": "Zero months",
+    "why": "Nothing was deposited.",
+    "input": "TEST00701000001200000",
+    "expected": {
+      "RD": "TEST007",
+      "DEPOSITED": "0.00",
+      "INTEREST": "0.00",
+      "MATURITY": "0.00"
+    }
+  },
+  {
+    "name": "A full quarter is rounded",
+    "why": "1,006.05 at 6.5% earns 16.3483, which becomes 16.35.",
+    "input": "TEST00800335350650003",
+    "expected": {
+      "RD": "TEST008",
+      "DEPOSITED": "1006.05",
+      "INTEREST": "16.35",
+      "MATURITY": "1022.40"
+    }
+  },
+  {
+    "name": "COBOL trap: a part quarter is cut",
+    "why": "1,006 at 6.5% earns 5.449. COBOL cuts it to 5.44, it does not round to 5.45.",
+    "input": "TEST00901006000650001",
+    "expected": {
+      "RD": "TEST009",
+      "DEPOSITED": "1006.00",
+      "INTEREST": "5.44",
+      "MATURITY": "1011.44"
+    }
+  }
+]

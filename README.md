@@ -25,6 +25,8 @@ Also new:
 - **Java** as a second target, checked against the same COBOL outputs (Code page).
 - **Verify new code**: one click compiles and runs the COBOL and the Python or Java again from nothing, with an
   optional record you type yourself, and shows each process that was started (Verify new code page).
+- **Test cases**: 72 cases with known answers for the 8 samples, worked out from the rules and not copied from a program.
+  COBOL, Python and Java are run on them side by side, and you can add your own case (Test cases page).
 - **All outputs on screen**: what COBOL, Python and Java printed for every record (Code and Parity pages).
 - **Money impact**: what the first, unrepaired Python would have got wrong, in rupees (Overview).
 - **Verification report** as a printable page or JSON (Overview).

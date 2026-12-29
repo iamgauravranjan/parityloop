@@ -1,0 +1,80 @@
+[
+  {
+    "name": "First account",
+    "why": "1,200 at 15% a year is 15 a month.",
+    "input": "0000000000101000100000120000000000500000Y001500001500",
+    "expected": {
+      "ACCT": "00000000001",
+      "CATEGORY": "01-0001",
+      "INTEREST": "15.00",
+      "ACCT-INTEREST": "15.00",
+      "UPDATED-ACCT": "NONE",
+      "UPDATED-BALANCE": "0.00"
+    }
+  },
+  {
+    "name": "Same account, cash advance",
+    "why": "800 at 25% is 16.666, cut to 16.66. The account total is now 31.66.",
+    "input": "0000000000101000200000080000000000500000Y002500001500",
+    "expected": {
+      "ACCT": "00000000001",
+      "CATEGORY": "01-0002",
+      "INTEREST": "16.66",
+      "ACCT-INTEREST": "31.66",
+      "UPDATED-ACCT": "NONE",
+      "UPDATED-BALANCE": "0.00"
+    }
+  },
+  {
+    "name": "Next account, with a refund",
+    "why": "Interest on -240 is -3. Account 1 is updated now: 5,000 + 31.66.",
+    "input": "000000000020100010000002400p000000010000Y001500001500",
+    "expected": {
+      "ACCT": "00000000002",
+      "CATEGORY": "01-0001",
+      "INTEREST": "-3.00",
+      "ACCT-INTEREST": "-3.00",
+      "UPDATED-ACCT": "00000000001",
+      "UPDATED-BALANCE": "5031.66"
+    }
+  },
+  {
+    "name": "No special rate found",
+    "why": "The default 12% is used. Account 2 is updated: 100 - 3.",
+    "input": "0000000000301000100000100000000000200000N001000001200",
+    "expected": {
+      "ACCT": "00000000003",
+      "CATEGORY": "01-0001",
+      "INTEREST": "10.00",
+      "ACCT-INTEREST": "10.00",
+      "UPDATED-ACCT": "00000000002",
+      "UPDATED-BALANCE": "97.00"
+    }
+  },
+  {
+    "name": "Rate of zero",
+    "why": "No interest. Account 3 is updated: 2,000 + 10.",
+    "input": "0000000000401000100000090000000000075000Y000000001200",
+    "expected": {
+      "ACCT": "00000000004",
+      "CATEGORY": "01-0001",
+      "INTEREST": "0.00",
+      "ACCT-INTEREST": "0.00",
+      "UPDATED-ACCT": "00000000003",
+      "UPDATED-BALANCE": "2010.00"
+    }
+  },
+  {
+    "name": "A negative amount is cut toward zero",
+    "why": "-10 at 15.5% is -0.129, cut to -0.12. This last account is never updated: the flaw we found in the original loop.",
+    "input": "000000000050100010000000100p000000005000Y001550001200",
+    "expected": {
+      "ACCT": "00000000005",
+      "CATEGORY": "01-0001",
+      "INTEREST": "-0.12",
+      "ACCT-INTEREST": "-0.12",
+      "UPDATED-ACCT": "00000000004",
+      "UPDATED-BALANCE": "750.00"
+    }
+  }
+]

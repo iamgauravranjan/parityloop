@@ -1,0 +1,110 @@
+[
+  {
+    "name": "Fifth withdrawal, own bank",
+    "why": "Five are free.",
+    "input": "TEST001001000000005000005NY",
+    "expected": {
+      "ACCOUNT": "TEST001",
+      "STATUS": "PAID",
+      "FEE": "0.00",
+      "GST": "0.00",
+      "BALANCE": "9500.00"
+    }
+  },
+  {
+    "name": "Sixth withdrawal, own bank",
+    "why": "23 plus 18% GST.",
+    "input": "TEST002001000000005000006NY",
+    "expected": {
+      "ACCOUNT": "TEST002",
+      "STATUS": "PAID",
+      "FEE": "23.00",
+      "GST": "4.14",
+      "BALANCE": "9472.86"
+    }
+  },
+  {
+    "name": "Third at another bank, metro",
+    "why": "Three are free there.",
+    "input": "TEST003001000000005000003YY",
+    "expected": {
+      "ACCOUNT": "TEST003",
+      "STATUS": "PAID",
+      "FEE": "0.00",
+      "GST": "0.00",
+      "BALANCE": "9500.00"
+    }
+  },
+  {
+    "name": "Fourth at another bank, metro",
+    "why": "One over the free limit.",
+    "input": "TEST004001000000005000004YY",
+    "expected": {
+      "ACCOUNT": "TEST004",
+      "STATUS": "PAID",
+      "FEE": "23.00",
+      "GST": "4.14",
+      "BALANCE": "9472.86"
+    }
+  },
+  {
+    "name": "Fourth at another bank, not metro",
+    "why": "Five are free outside a metro.",
+    "input": "TEST005001000000005000004YN",
+    "expected": {
+      "ACCOUNT": "TEST005",
+      "STATUS": "PAID",
+      "FEE": "0.00",
+      "GST": "0.00",
+      "BALANCE": "9500.00"
+    }
+  },
+  {
+    "name": "Takes out the whole balance",
+    "why": "Allowed, nothing left.",
+    "input": "TEST006000050000005000001NN",
+    "expected": {
+      "ACCOUNT": "TEST006",
+      "STATUS": "PAID",
+      "FEE": "0.00",
+      "GST": "0.00",
+      "BALANCE": "0.00"
+    }
+  },
+  {
+    "name": "One paisa too much",
+    "why": "Declined, and a 25 fee plus GST is charged.",
+    "input": "TEST007000050000005000101NN",
+    "expected": {
+      "ACCOUNT": "TEST007",
+      "STATUS": "DECLINED",
+      "FEE": "25.00",
+      "GST": "4.50",
+      "BALANCE": "470.50"
+    }
+  },
+  {
+    "name": "Fee takes the balance below zero",
+    "why": "500 minus 500, 23 and 4.14.",
+    "input": "TEST008000050000005000006NN",
+    "expected": {
+      "ACCOUNT": "TEST008",
+      "STATUS": "PAID",
+      "FEE": "23.00",
+      "GST": "4.14",
+      "BALANCE": "-27.14"
+    }
+  },
+  {
+    "name": "Declined with a tiny balance",
+    "why": "10 minus 25 and 4.50.",
+    "input": "TEST009000001000001000001NN",
+    "expected": {
+      "ACCOUNT": "TEST009",
+      "STATUS": "DECLINED",
+      "FEE": "25.00",
+      "GST": "4.50",
+      "BALANCE": "-19.50"
+    }
+  }
+]

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.10.0
+  version: 1.11.0
   description: >
     Every jobs and activity request needs the headers X-User-Name (percent-encoded) and X-User-Role. They come from a
     demo sign-in without a password, so the roles organise what people see; they do not protect real data.
@@ -136,6 +136,37 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Verification" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/jobs/{job_id}/test-cases:
+    parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Test cases with known answers for this program (empty unless it is a bundled sample)
+      responses:
+        "200":
+          description: The cases, and what a person needs to write their own
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestCaseList" }
+        "400": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Run the COBOL and both ports, now, on the test cases
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunTestsRequest" }
+      responses:
+        "200":
+          description: Every case with the output of each program. A failed case is a result, not an error.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TestReport" }
         "400": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
   /api/v1/jobs/{job_id}/review:
@@ -496,6 +527,68 @@ components:
           type: array
           description: The first few records, mismatches up to a limit, and the person's own record
           items: { $ref: "#/components/schemas/VerifyRow" }
+    TestCase:
+      type: object
+      required: [name, why, input, expected, own]
+      properties:
+        name: { type: string }
+        why: { type: string, description: The rule behind the answer }
+        input: { type: string }
+        expected: { type: object, additionalProperties: { type: string }, description: "Worked out from the rules, not copied from a program's output" }
+        own: { type: boolean, description: True for the case typed by the person checking }
+    TestCaseList:
+      type: object
+      required: [cases, fields, sample_record]
+      properties:
+        cases: { type: array, items: { $ref: "#/components/schemas/TestCase" } }
+        fields: { type: array, items: { type: string }, description: What the program prints }
+        sample_record: { type: string, nullable: true }
+    RunTestsRequest:
+      type: object
+      properties:
+        own:
+          type: object
+          nullable: true
+          required: [input, expected]
+          properties:
+            input: { type: string, maxLength: 2000 }
+            expected: { type: object, additionalProperties: { type: string }, description: Fields left out are not checked }
+    CaseOutput:
+      type: object
+      required: [output, passed, wrong_fields]
+      properties:
+        output: { type: string, nullable: true }
+        passed: { type: boolean }
+        wrong_fields: { type: array, items: { type: string } }
+    TestResult:
+      type: object
+      required: [case, outputs]
+      properties:
+        case: { $ref: "#/components/schemas/TestCase" }
+        outputs:
+          type: object
+          description: A language is missing when the run has no code in it
+          properties:
+            cobol: { $ref: "#/components/schemas/CaseOutput" }
+            python: { $ref: "#/components/schemas/CaseOutput" }
+            java: { $ref: "#/components/schemas/CaseOutput" }
+    TestReport:
+      type: object
+      required: [ran_at, programs, results, steps]
+      properties:
+        ran_at: { type: string, format: date-time }
+        programs:
+          type: array
+          items:
+            type: object
+            required: [program, passed, total, error]
+            properties:
+              program: { type: string, enum: [cobol, python, java] }
+              passed: { type: integer }
+              total: { type: integer }
+              error: { type: string, nullable: true, description: Set when the program could not run }
+        results: { type: array, items: { $ref: "#/components/schemas/TestResult" } }
+        steps: { type: array, items: { $ref: "#/components/schemas/VerifyStep" } }
     ReviewRequest:
       type: object
       required: [decision]

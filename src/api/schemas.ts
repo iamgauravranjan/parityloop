@@ -301,6 +301,17 @@ export type Health = z.infer<typeof healthSchema>
 export type EvalRow = z.infer<typeof evalRowSchema>
 export type Evaluation = z.infer<typeof evaluationSchema>
 
+const startedProgramSchema = z.object({
+  label: z.string(),
+  command: z.string(),
+  pid: z.number().int(),
+  started_at: z.string(),
+  seconds: z.number(),
+  exit_code: z.number().int().nullable(),
+})
+
+export type StartedProgram = z.infer<typeof startedProgramSchema>
+
 export const verificationSchema = z.object({
   target: z.enum(['python', 'java']),
   checked_at: z.string(),
@@ -311,16 +322,7 @@ export const verificationSchema = z.object({
   records: z.number().int(),
   matched: z.number().int(),
   error: z.string().nullable(),
-  steps: z.array(
-    z.object({
-      label: z.string(),
-      command: z.string(),
-      pid: z.number().int(),
-      started_at: z.string(),
-      seconds: z.number(),
-      exit_code: z.number().int().nullable(),
-    }),
-  ),
+  steps: z.array(startedProgramSchema),
   rows: z.array(
     z.object({
       record: z.number().int(),
@@ -336,3 +338,51 @@ export const verificationSchema = z.object({
 
 export type Verification = z.infer<typeof verificationSchema>
 export type VerifyTarget = Verification['target']
+
+const testCaseSchema = z.object({
+  name: z.string(),
+  why: z.string(),
+  input: z.string(),
+  expected: z.record(z.string(), z.string()),
+  own: z.boolean(),
+})
+
+export const testCaseListSchema = z.object({
+  cases: z.array(testCaseSchema),
+  fields: z.array(z.string()),
+  sample_record: z.string().nullable(),
+})
+
+const caseOutputSchema = z.object({
+  output: z.string().nullable(),
+  passed: z.boolean(),
+  wrong_fields: z.array(z.string()),
+})
+
+export const testReportSchema = z.object({
+  ran_at: z.string(),
+  programs: z.array(
+    z.object({
+      program: z.enum(['cobol', 'python', 'java']),
+      passed: z.number().int(),
+      total: z.number().int(),
+      error: z.string().nullable(),
+    }),
+  ),
+  results: z.array(
+    z.object({
+      case: testCaseSchema,
+      outputs: z.object({
+        cobol: caseOutputSchema.optional(),
+        python: caseOutputSchema.optional(),
+        java: caseOutputSchema.optional(),
+      }),
+    }),
+  ),
+  steps: z.array(startedProgramSchema),
+})
+
+export type TestCase = z.infer<typeof testCaseSchema>
+export type TestCaseList = z.infer<typeof testCaseListSchema>
+export type TestReport = z.infer<typeof testReportSchema>
+export type OwnCase = { input: string; expected: Record<string, string> }

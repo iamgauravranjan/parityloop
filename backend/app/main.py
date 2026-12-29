@@ -33,17 +33,21 @@ from .models import (
     Review,
     ReviewRequest,
     RunOutputs,
+    RunTestsRequest,
     SourceFiles,
+    TestCaseList,
+    TestReport,
     Verification,
     VerifyRequest,
 )
 from .parity import compare
-from .people import SignedIn
+from .people import Person, SignedIn
 from .pipeline import run_job
 from .report import build_report, render_html
 from .runners.python import run_python
 from .runs import run_files
 from .store import JobStore
+from .testcases import list_cases, run_cases
 from .validation import check_cobol, check_records
 from .verify import verify
 
@@ -181,6 +185,25 @@ def verify_job(job_id: str, body: VerifyRequest, person: SignedIn) -> Verificati
         raise ApiError('INVALID_INPUT', 'Only a finished run can be verified.')
     records = run_files(job_id, settings).records()
     return verify(job, records, body.target, body.own_record or None, settings, body.code)
+
+
+def _finished(job_id: str, person: Person) -> tuple[Job, list[str], list[str]]:
+    job = open_job(job_id, person)
+    if job.status != 'done':
+        raise ApiError('INVALID_INPUT', 'Only a finished run can be tested.')
+    files = run_files(job_id, settings)
+    return job, files.records(), files.expected()
+
+
+@app.get('/api/v1/jobs/{job_id}/test-cases', response_model=TestCaseList)
+def get_test_cases(job_id: str, person: SignedIn) -> TestCaseList:
+    return list_cases(*_finished(job_id, person), settings)
+
+
+@app.post('/api/v1/jobs/{job_id}/test-cases', response_model=TestReport)
+def run_test_cases(job_id: str, body: RunTestsRequest, person: SignedIn) -> TestReport:
+    """Runs the COBOL and both ports, from nothing, on cases whose answers are known."""
+    return run_cases(*_finished(job_id, person), body.own, settings)
 
 
 def check_edit(job_id: str, code: str) -> None:

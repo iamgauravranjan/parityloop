@@ -254,6 +254,58 @@ class Verification(BaseModel):
     rows: list[VerifyRow]  # the first few, every mismatch up to a limit, and the person's own record
 
 
+class TestCase(BaseModel):
+    """One input with its known answer, worked out from the rules."""
+
+    name: str
+    why: str
+    input: str
+    expected: dict[str, str]
+    own: bool = False
+
+
+class TestCaseList(BaseModel):
+    cases: list[TestCase]
+    fields: list[str]  # what the program prints, for a person's own case
+    sample_record: str | None
+
+
+class OwnCase(BaseModel):
+    input: str = Field(max_length=2000)
+    expected: dict[str, str]  # fields left out are not checked
+
+
+class RunTestsRequest(BaseModel):
+    own: OwnCase | None = None
+
+
+class CaseOutput(BaseModel):
+    output: str | None
+    passed: bool
+    wrong_fields: list[str]
+
+
+class TestResult(BaseModel):
+    case: TestCase
+    outputs: dict[Literal['cobol', 'python', 'java'], CaseOutput]
+
+
+class ProgramScore(BaseModel):
+    program: Literal['cobol', 'python', 'java']
+    passed: int
+    total: int
+    error: str | None
+
+
+class TestReport(BaseModel):
+    """The COBOL and both ports, run now on the same cases."""
+
+    ran_at: str
+    programs: list[ProgramScore]
+    results: list[TestResult]
+    steps: list[VerifyStep]
+
+
 class Review(BaseModel):
     state: Literal['pending', 'accepted', 'edited', 'rejected'] = 'pending'
     edited_code: str | None = None

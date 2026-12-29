@@ -14,7 +14,7 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
-from ..cobol_source import code_lines
+from ..cobol_source import program_code
 from ..config import settings
 from .interface import AIError, Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
 
@@ -42,7 +42,7 @@ def _references(samples_dir: Path, name: str = 'reference.py') -> dict[str, str]
     for folder in sorted(samples_dir.iterdir()) if samples_dir.exists() else []:
         program, reference = folder / 'program.cbl', folder / name
         if program.exists() and reference.exists():
-            found[_code(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
+            found[program_code(program.read_text(encoding='utf-8'))] = reference.read_text(encoding='utf-8')
     return found
 
 
@@ -51,13 +51,8 @@ def _first_try(code: str) -> str:
     return code.replace('rounded=True', 'rounded=False').replace(', true, ', ', false, ')
 
 
-def _code(source: str) -> str:
-    """The program without comments and spacing, so an edited sample is not mistaken for the original."""
-    return '\n'.join(' '.join(line.split()) for _, line in code_lines(source))
-
-
 def _reference(source: str, name: str = 'reference.py') -> str:
-    reference = _references(settings.samples_dir, name).get(_code(source))
+    reference = _references(settings.samples_dir, name).get(program_code(source))
     if reference is None:
         raise AIError(
             'GEMINI_UNAVAILABLE',
@@ -69,7 +64,7 @@ def _reference(source: str, name: str = 'reference.py') -> str:
 
 
 def can_port(source: str) -> bool:
-    return _code(source) in _references(settings.samples_dir)
+    return program_code(source) in _references(settings.samples_dir)
 
 
 def _usage(tokens: int) -> Usage:

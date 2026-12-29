@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createJob, getActivity, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, reviewJob, verifyCode } from './client'
+import { createJob, getActivity, getHealth, getJob, getLatestEvaluation, getLogic, getOutputs, getRuns, getTestCases, reviewJob, runTestCases, verifyCode } from './client'
 import type { ApiRequestError } from './client'
-import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, RunOutputs, Verification, VerifyTarget } from './schemas'
+import type { ActivityList, Evaluation, Health, Job, JobCreated, JobList, LogicReport, OwnCase, RunOutputs, TestCaseList, TestReport, Verification, VerifyTarget } from './schemas'
 
 export function useJob(jobId: string | undefined) {
   return useQuery<Job, ApiRequestError>({
@@ -77,6 +77,20 @@ export function useReviewJob() {
 export function useVerify() {
   return useMutation<Verification, ApiRequestError, { jobId: string; target: VerifyTarget; ownRecord?: string; code?: string }>({
     mutationFn: ({ jobId, target, ownRecord, code }) => verifyCode(jobId, target, ownRecord, code),
+  })
+}
+
+export function useTestCases(jobId: string) {
+  return useQuery<TestCaseList, ApiRequestError>({
+    queryKey: ['test-cases', jobId],
+    queryFn: () => getTestCases(jobId),
+    retry: (failureCount, error) => error.retryable && failureCount < 2,
+  })
+}
+
+export function useRunTestCases() {
+  return useMutation<TestReport, ApiRequestError, { jobId: string; own?: OwnCase }>({
+    mutationFn: ({ jobId, own }) => runTestCases(jobId, own),
   })
 }
 

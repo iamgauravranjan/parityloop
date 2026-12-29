@@ -1,4 +1,4 @@
-import type { Parity, RunOutputs, Verification, VerifyTarget } from '../schemas'
+import type { OwnCase, Parity, RunOutputs, TestCaseList, TestReport, Verification, VerifyTarget } from '../schemas'
 
 // Builds outputs that agree with a fixture's parity block: the listed failures differ, the rest match.
 export function mockOutputs(parity: Parity): RunOutputs {
@@ -64,5 +64,47 @@ export function mockVerification(parity: Parity, target: VerifyTarget, ownRecord
       exit_code: 0,
     })),
     rows,
+  }
+}
+
+export const mockTestCases: TestCaseList = {
+  cases: [
+    { name: 'Ordinary interest', why: '5% of 100 is 5.', input: 'ACCT000100001000000500', expected: { account: 'ACCT0001', interest: '5.00' }, own: false },
+    { name: 'Half a paisa rounds up', why: '5% of 20.10 is 1.005, which rounds to 1.01.', input: 'ACCT000200000201000500', expected: { account: 'ACCT0002', interest: '1.01' }, own: false },
+  ],
+  fields: ['account', 'interest'],
+  sample_record: 'ACCT000100001000000500',
+}
+
+// The mock's programs answer the prepared cases, and 1.00 for a person's own case.
+export function mockTestReport(pythonPasses: boolean, own?: OwnCase): TestReport {
+  const cases = [...mockTestCases.cases, ...(own ? [{ name: 'Your test case', why: '', ...own, own: true }] : [])]
+  const answer = (row: (typeof cases)[number], broken: boolean) => {
+    const got: Record<string, string> = row.own ? { account: 'OWN', interest: '1.00' } : { ...row.expected }
+    if (broken && !row.own && row.expected.interest === '1.01') got.interest = '1.00'
+    const wrong = Object.keys(row.expected).filter((field) => got[field] !== row.expected[field])
+    return { output: Object.entries(got).map(([k, v]) => `${k}=${v}`).join(';'), passed: wrong.length === 0, wrong_fields: wrong }
+  }
+  const results = cases.map((row) => ({
+    case: row,
+    outputs: { cobol: answer(row, false), python: answer(row, !pythonPasses), java: answer(row, false) },
+  }))
+  return {
+    ran_at: new Date().toISOString(),
+    programs: (['cobol', 'python', 'java'] as const).map((program) => ({
+      program,
+      passed: results.filter((row) => row.outputs[program].passed).length,
+      total: cases.length,
+      error: null,
+    })),
+    results,
+    steps: ['Compile the COBOL', 'Run the COBOL', 'Run the Python', 'Compile the Java', 'Run the Java'].map((label, index) => ({
+      label,
+      command: 'mock command',
+      pid: 1000 + index,
+      started_at: new Date().toISOString(),
+      seconds: 0.1,
+      exit_code: 0,
+    })),
   }
 }

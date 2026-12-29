@@ -317,6 +317,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs/{job_id}/test-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        /** Test cases with known answers for this program (empty unless it is a bundled sample) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The cases, and what a person needs to write their own */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestCaseList"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        /** Run the COBOL and both ports, now, on the test cases */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    job_id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RunTestsRequest"];
+                };
+            };
+            responses: {
+                /** @description Every case with the output of each program. A failed case is a result, not an error. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TestReport"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{job_id}/review": {
         parameters: {
             query?: never;
@@ -751,6 +821,61 @@ export interface components {
             steps: components["schemas"]["VerifyStep"][];
             /** @description The first few records, mismatches up to a limit, and the person's own record */
             rows: components["schemas"]["VerifyRow"][];
+        };
+        TestCase: {
+            name: string;
+            /** @description The rule behind the answer */
+            why: string;
+            input: string;
+            /** @description Worked out from the rules, not copied from a program's output */
+            expected: {
+                [key: string]: string;
+            };
+            /** @description True for the case typed by the person checking */
+            own: boolean;
+        };
+        TestCaseList: {
+            cases: components["schemas"]["TestCase"][];
+            /** @description What the program prints */
+            fields: string[];
+            sample_record: string | null;
+        };
+        RunTestsRequest: {
+            own?: {
+                input: string;
+                /** @description Fields left out are not checked */
+                expected: {
+                    [key: string]: string;
+                };
+            } | null;
+        };
+        CaseOutput: {
+            output: string | null;
+            passed: boolean;
+            wrong_fields: string[];
+        };
+        TestResult: {
+            case: components["schemas"]["TestCase"];
+            /** @description A language is missing when the run has no code in it */
+            outputs: {
+                cobol?: components["schemas"]["CaseOutput"];
+                python?: components["schemas"]["CaseOutput"];
+                java?: components["schemas"]["CaseOutput"];
+            };
+        };
+        TestReport: {
+            /** Format: date-time */
+            ran_at: string;
+            programs: {
+                /** @enum {string} */
+                program: "cobol" | "python" | "java";
+                passed: number;
+                total: number;
+                /** @description Set when the program could not run */
+                error: string | null;
+            }[];
+            results: components["schemas"]["TestResult"][];
+            steps: components["schemas"]["VerifyStep"][];
         };
         ReviewRequest: {
             /** @enum {string} */

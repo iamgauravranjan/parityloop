@@ -1,0 +1,145 @@
+[
+  {
+    "name": "Paid on time",
+    "why": "5% of 3,000 is 150, so the 200 minimum applies. Not late, no fee.",
+    "input": "TEST001+000300000000050000000",
+    "expected": {
+      "CARD": "TEST001",
+      "MIN-DUE": "200.00",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "5% above the minimum",
+    "why": "5% of 10,000 is 500.",
+    "input": "TEST002+001000000000000000000",
+    "expected": {
+      "CARD": "TEST002",
+      "MIN-DUE": "500.00",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "Bill smaller than 200",
+    "why": "Never ask for more than the bill itself.",
+    "input": "TEST003+000012050000000000000",
+    "expected": {
+      "CARD": "TEST003",
+      "MIN-DUE": "120.50",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "Half a paisa rounds up",
+    "why": "5% of 4,200.10 is 210.005, which rounds to 210.01.",
+    "input": "TEST004+000420010000000000000",
+    "expected": {
+      "CARD": "TEST004",
+      "MIN-DUE": "210.01",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "60 days late",
+    "why": "Bill up to 5,000: fee 500. GST is 18% of 500.",
+    "input": "TEST005+000310200000000000060",
+    "expected": {
+      "CARD": "TEST005",
+      "MIN-DUE": "200.00",
+      "LATE-FEE": "500.00",
+      "GST": "90.00"
+    }
+  },
+  {
+    "name": "Late, bill exactly 500",
+    "why": "Bills up to 500 have no late fee.",
+    "input": "TEST006+000050000000000000005",
+    "expected": {
+      "CARD": "TEST006",
+      "MIN-DUE": "200.00",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "Late, one paisa over 500",
+    "why": "500.01 moves into the 500 fee slab.",
+    "input": "TEST007+000050001000000000005",
+    "expected": {
+      "CARD": "TEST007",
+      "MIN-DUE": "200.00",
+      "LATE-FEE": "500.00",
+      "GST": "90.00"
+    }
+  },
+  {
+    "name": "Late, bill exactly 5,000",
+    "why": "Still in the 500 fee slab.",
+    "input": "TEST008+000500000000000000010",
+    "expected": {
+      "CARD": "TEST008",
+      "MIN-DUE": "250.00",
+      "LATE-FEE": "500.00",
+      "GST": "90.00"
+    }
+  },
+  {
+    "name": "Late, one paisa over 5,000",
+    "why": "Moves into the 750 fee slab. GST 135.",
+    "input": "TEST009+000500001000000000010",
+    "expected": {
+      "CARD": "TEST009",
+      "MIN-DUE": "250.00",
+      "LATE-FEE": "750.00",
+      "GST": "135.00"
+    }
+  },
+  {
+    "name": "Late, one paisa over 10,000",
+    "why": "Moves into the 950 fee slab. GST 171.",
+    "input": "TEST010+001000001000000000010",
+    "expected": {
+      "CARD": "TEST010",
+      "MIN-DUE": "500.00",
+      "LATE-FEE": "950.00",
+      "GST": "171.00"
+    }
+  },
+  {
+    "name": "Late, one paisa over 25,000",
+    "why": "Moves into the 1,100 fee slab. GST 198.",
+    "input": "TEST011+002500001000000000010",
+    "expected": {
+      "CARD": "TEST011",
+      "MIN-DUE": "1250.00",
+      "LATE-FEE": "1100.00",
+      "GST": "198.00"
+    }
+  },
+  {
+    "name": "Late, but the minimum was paid",
+    "why": "500 was due and 500 was paid, so no fee.",
+    "input": "TEST012+001000000000050000030",
+    "expected": {
+      "CARD": "TEST012",
+      "MIN-DUE": "500.00",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  },
+  {
+    "name": "Bank owes the customer",
+    "why": "A negative balance means nothing is due.",
+    "input": "TEST013-000150000000000000005",
+    "expected": {
+      "CARD": "TEST013",
+      "MIN-DUE": "0.00",
+      "LATE-FEE": "0.00",
+      "GST": "0.00"
+    }
+  }
+]

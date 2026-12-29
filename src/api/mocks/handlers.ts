@@ -7,8 +7,8 @@ import rateLimit from '../../../contract/fixtures/rate-limit.json'
 import logic from '../../../contract/fixtures/logic.json'
 import timeout from '../../../contract/fixtures/timeout.json'
 import { jobSchema } from '../schemas'
-import { mockOutputs, mockVerification } from './outputs'
-import type { Activity, Evaluation, Job, JobSummary, Review, VerifyTarget } from '../schemas'
+import { mockOutputs, mockTestCases, mockTestReport, mockVerification } from './outputs'
+import type { Activity, Evaluation, Job, JobSummary, OwnCase, Review, VerifyTarget } from '../schemas'
 
 const fixtures: Record<string, Job> = {
   j_success: jobSchema.parse(success),
@@ -191,6 +191,11 @@ export const handlers = [
     params.jobId === 'j_repair_failed' ? HttpResponse.json(logic) : HttpResponse.json(notFound, { status: 404 }),
   ),
 
+  http.get('*/api/v1/jobs/:jobId/test-cases', ({ params }) => {
+    const parity = fixtures[String(params.jobId)]?.parity
+    return parity ? HttpResponse.json(mockTestCases) : HttpResponse.json(notFound, { status: 404 })
+  }),
+
   http.get('*/api/v1/jobs/:jobId/:report', ({ params }) => {
     const job = fixtures[String(params.jobId)]
     if (!job) return HttpResponse.json(notFound, { status: 404 })
@@ -206,6 +211,14 @@ export const handlers = [
     const body = (await request.json()) as { target: VerifyTarget; own_record?: string; code?: string }
     await delay(300)
     return HttpResponse.json({ ...mockVerification(parity, body.target, body.own_record), changed: Boolean(body.code) })
+  }),
+
+  http.post('*/api/v1/jobs/:jobId/test-cases', async ({ params, request }) => {
+    const parity = fixtures[String(params.jobId)]?.parity
+    if (!parity) return HttpResponse.json(notFound, { status: 404 })
+    const body = (await request.json()) as { own?: OwnCase }
+    await delay(300)
+    return HttpResponse.json(mockTestReport(parity.matched === parity.records, body.own))
   }),
 
   http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {
