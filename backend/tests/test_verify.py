@@ -73,9 +73,21 @@ def test_java_is_compiled_and_run():
     assert '... Ported input.txt' in result.steps[-1].command
     assert result.steps[-1].exit_code == 0 and (result.matched, result.error) == (20, None)
     bad = verify(job(java=JavaPort(status='failed', java_code='class Ported {')), RECORDS, 'java', None, settings)
-    assert bad.matched == 0 and 'compile' in bad.error
+    assert bad.matched == 0 and bad.error.startswith('line 1: ') and '\n' not in bad.error
 
 
 def test_missing_code_is_refused():
     with pytest.raises(ApiError, match='no Java code'):
         verify(job(), RECORDS, 'java', None, settings)
+
+
+@needs_cobc
+def test_a_changed_copy_runs_for_this_check_only():
+    mine = job()
+    broken = 'def run(records):\n    return []\n'
+    result = verify(mine, RECORDS, 'python', None, settings, broken)
+    assert result.changed and result.matched == 0
+    assert mine.python_code == PYTHON
+    after = verify(mine, RECORDS, 'python', None, settings)
+    assert not after.changed and after.matched == 20
+    assert after.code_sha256 != result.code_sha256

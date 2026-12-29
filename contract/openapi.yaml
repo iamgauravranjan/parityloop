@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.9.0
+  version: 1.10.0
   description: >
     Every jobs and activity request needs the headers X-User-Name (percent-encoded) and X-User-Role. They come from a
     demo sign-in without a password, so the roles organise what people see; they do not protect real data.
@@ -456,6 +456,7 @@ components:
       properties:
         target: { type: string, enum: [python, java] }
         own_record: { type: string, nullable: true, description: One extra input record to run after the uploaded ones }
+        code: { type: string, nullable: true, maxLength: 200000, description: A changed copy to run for this check only. It is never saved. }
     VerifyStep:
       type: object
       required: [label, command, pid, started_at, seconds, exit_code]
@@ -479,10 +480,11 @@ components:
         own: { type: boolean, description: True for the record typed by the person checking }
     Verification:
       type: object
-      required: [target, checked_at, code_sha256, cobol_runtime, port_runtime, records, matched, error, steps, rows]
+      required: [target, checked_at, changed, code_sha256, cobol_runtime, port_runtime, records, matched, error, steps, rows]
       properties:
         target: { type: string, enum: [python, java] }
         checked_at: { type: string, format: date-time }
+        changed: { type: boolean, description: True when a changed copy ran instead of the code of the run }
         code_sha256: { type: string }
         cobol_runtime: { type: string }
         port_runtime: { type: string }

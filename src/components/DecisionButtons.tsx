@@ -159,7 +159,10 @@ export default function DecisionButtons({
 
       {reviewJob.isError ? (
         <div className="mt-4">
-          <ErrorState error={reviewJob.error} onRetry={lastAction ?? undefined} />
+          <ErrorState
+            error={reviewJob.error}
+            hint={reviewJob.error.code === 'INVALID_INPUT' ? null : undefined}
+            onRetry={lastAction ?? undefined} />
         </div>
       ) : null}
     </section>

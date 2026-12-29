@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 JobStatus = Literal['queued', 'running', 'done', 'failed']
 
@@ -214,6 +214,7 @@ class JavaPort(BaseModel):
 class VerifyRequest(BaseModel):
     target: Literal['python', 'java']
     own_record: str | None = None  # one extra record typed by the person checking
+    code: str | None = Field(None, max_length=200_000)  # a changed copy, run for this check only and never saved
 
 
 class VerifyStep(BaseModel):
@@ -242,6 +243,7 @@ class Verification(BaseModel):
 
     target: Literal['python', 'java']
     checked_at: str
+    changed: bool  # True when a changed copy ran instead of the run's own code
     code_sha256: str
     cobol_runtime: str
     port_runtime: str

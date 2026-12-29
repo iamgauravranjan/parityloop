@@ -15,14 +15,16 @@ const hints: Record<string, string> = {
   CONTRACT_MISMATCH: 'The server sent data in an unexpected format.',
 }
 
-type Props = { error: unknown; onRetry?: () => void }
+// hint replaces the general advice for the error code; null shows none.
+type Props = { error: unknown; onRetry?: () => void; hint?: string | null }
 
-export function ErrorState({ error, onRetry }: Props) {
+export function ErrorState({ error, onRetry, hint: ownHint }: Props) {
   const known = error instanceof ApiRequestError
   const code = known ? error.code : 'UNKNOWN_ERROR'
   const message = known ? error.message : 'Something went wrong.'
   // When Gemini cannot come back by waiting (daily quota, no key), a 'try again soon' hint would be wrong.
-  const hint = code.startsWith('GEMINI_') && known && !error.retryable ? undefined : hints[code]
+  const general = code.startsWith('GEMINI_') && known && !error.retryable ? undefined : hints[code]
+  const hint = ownHint === undefined ? general : ownHint
   const canRetry = Boolean(onRetry) && (known ? error.retryable : true)
 
   return (

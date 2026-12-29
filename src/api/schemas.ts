@@ -304,6 +304,7 @@ export type Evaluation = z.infer<typeof evaluationSchema>
 export const verificationSchema = z.object({
   target: z.enum(['python', 'java']),
   checked_at: z.string(),
+  changed: z.boolean(),
   code_sha256: z.string(),
   cobol_runtime: z.string(),
   port_runtime: z.string(),

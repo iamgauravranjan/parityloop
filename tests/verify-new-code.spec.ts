@@ -23,3 +23,18 @@ test('verify new code: an own record needs the right width', async ({ page }) =>
   await expect(page.getByRole('heading', { name: /^Python verified on \d+ test inputs just now$/ })).toBeVisible()
   await expect(page.getByTestId('verify-row').last()).toContainText('Your record')
 })
+
+test('verify new code: a changed copy is marked and can be undone', async ({ page }) => {
+  await page.goto('/jobs/j_repair_success/verify')
+  await page.getByRole('button', { name: 'Edit Python' }).click()
+  await page.locator('.monaco-editor .view-lines').click({ position: { x: 40, y: 10 } })
+  await page.keyboard.press('Control+Home')
+  await page.keyboard.type('# mine ')
+  await expect(page.getByText('Python changed')).toBeVisible()
+  await page.getByRole('button', { name: 'Verify Python' }).click()
+  await expect(page.getByRole('heading', { name: /^Your changed Python verified on/ })).toBeVisible()
+  await expect(page.getByText('The saved code is untouched.')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo Python changes' }).click()
+  await page.getByRole('button', { name: 'Verify Python' }).click()
+  await expect(page.getByRole('heading', { name: /^Python verified on/ })).toBeVisible()
+})

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useOutputs, useRuns, useVerify } from '../../api/hooks'
 import type { Job, Verification, VerifyTarget } from '../../api/schemas'
+import CodePanel from '../../components/CodePanel'
 import { EmptyState } from '../../components/EmptyState'
 import { ErrorState } from '../../components/ErrorState'
 import { Icon } from '../../components/icons'
@@ -66,9 +67,16 @@ function VerifyTool({ job }: { job: Job }) {
   const verify = useVerify()
   const outputs = useOutputs(job.job_id)
   const [ownRecord, setOwnRecord] = useState('')
+  const [drafts, setDrafts] = useState<Partial<Record<VerifyTarget, string>>>({})
+  const [editing, setEditing] = useState<VerifyTarget | null>(null)
   const sample = outputs.data?.rows[0]?.input
+  const original: Record<VerifyTarget, string> = {
+    python: (job.review?.state === 'edited' ? job.review.edited_code : null) ?? job.python_code ?? '',
+    java: job.java?.java_code ?? '',
+  }
+  const changed = (target: VerifyTarget) => drafts[target] !== undefined && drafts[target] !== original[target]
   const running = verify.isPending ? verify.variables.target : null
-  const available: Record<VerifyTarget, boolean> = { python: Boolean(job.python_code), java: Boolean(job.java?.java_code) }
+  const available: Record<VerifyTarget, boolean> = { python: Boolean(original.python), java: Boolean(original.java) }
   const wrongWidth = Boolean(ownRecord && sample && ownRecord.length !== sample.length)
 
   return (
@@ -100,13 +108,60 @@ function VerifyTool({ job }: { job: Job }) {
         </p>
       </Card>
 
+      <Card className="overflow-hidden">
+        <section aria-label="Change the code" className="p-6">
+          <h2 className="font-semibold">Change the code (optional)</h2>
+          <p className="mt-1 text-sm text-neutral-600">
+            Break it on purpose: change a number and verify. Your change is used only for this check and is never saved.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {(['python', 'java'] as const).map((target) => (
+              <button
+                key={target}
+                type="button"
+                aria-expanded={editing === target}
+                disabled={!available[target]}
+                onClick={() => setEditing(editing === target ? null : target)}
+                className={buttonClasses.secondary}
+              >
+                {editing === target ? `Close ${names[target]}` : `Edit ${names[target]}`}
+              </button>
+            ))}
+            {(['python', 'java'] as const).filter(changed).map((target) => (
+              <span key={target} className="flex items-center gap-2">
+                <Pill tone="amber">{names[target]} changed</Pill>
+                <button
+                  type="button"
+                  onClick={() => setDrafts({ ...drafts, [target]: undefined })}
+                  className="text-sm font-medium text-orange-700 underline"
+                >
+                  {`Undo ${names[target]} changes`}
+                </button>
+              </span>
+            ))}
+          </div>
+        </section>
+        {editing ? (
+          <div className="border-t border-neutral-200">
+            <CodePanel
+              key={editing}
+              language={editing}
+              code={drafts[editing] ?? original[editing]}
+              readOnly={false}
+              onChange={(code) => setDrafts((all) => ({ ...all, [editing]: code }))}
+              height="380px"
+            />
+          </div>
+        ) : null}
+      </Card>
+
       <div className="grid gap-4 sm:grid-cols-2">
         {(['python', 'java'] as const).map((target) => (
           <button
             key={target}
             type="button"
             disabled={!available[target] || verify.isPending || wrongWidth}
-            onClick={() => verify.mutate({ jobId: job.job_id, target, ownRecord: ownRecord || undefined })}
+            onClick={() => verify.mutate({ jobId: job.job_id, target, ownRecord: ownRecord || undefined, code: changed(target) ? drafts[target] : undefined })}
             className={cx(buttonClasses.primary, 'justify-start gap-4 rounded-2xl p-5 text-left')}
           >
             <Icon name={running === target ? 'repair' : 'code'} className={cx('h-6 w-6 shrink-0', running === target && 'animate-spin')} />
@@ -117,9 +172,11 @@ function VerifyTool({ job }: { job: Job }) {
                   ? target === 'java' && job.java?.status === 'running'
                     ? 'The Java version is still being written'
                     : `This run has no ${names[target]} version`
-                  : target === 'java'
-                    ? 'Compile it, run it, compare with COBOL'
-                    : 'Run it, compare with COBOL'}
+                  : changed(target)
+                    ? 'Runs your changed copy'
+                    : target === 'java'
+                      ? 'Compile it, run it, compare with COBOL'
+                      : 'Run it, compare with COBOL'}
               </span>
             </span>
           </button>
@@ -130,7 +187,7 @@ function VerifyTool({ job }: { job: Job }) {
         {running ? (
           <LoadingState label={`Compiling the COBOL and running it next to the ${names[running]}...`} />
         ) : verify.isError ? (
-          <ErrorState error={verify.error} />
+          <ErrorState error={verify.error} hint={verify.error.code === 'INVALID_INPUT' ? null : undefined} />
         ) : verify.data ? (
           <Result result={verify.data} />
         ) : null}
@@ -140,7 +197,8 @@ function VerifyTool({ job }: { job: Job }) {
 }
 
 function Result({ result }: { result: Verification }) {
-  const name = names[result.target]
+  const language = names[result.target]
+  const name = result.changed ? `Your changed ${language}` : language
   const passed = result.matched === result.records
   const own = result.rows.find((row) => row.own)
   return (
@@ -151,16 +209,19 @@ function Result({ result }: { result: Verification }) {
         </span>
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">
-            {passed
-              ? `${name} verified on ${result.records} test inputs just now`
-              : `${name} did not match COBOL on ${result.records - result.matched} of ${result.records} test inputs`}
+            {result.error
+              ? `${name} could not run`
+              : passed
+                ? `${name} verified on ${result.records} test inputs just now`
+                : `${name} did not match COBOL on ${result.records - result.matched} of ${result.records} test inputs`}
           </h2>
           <p className="mt-1 text-sm">
             {result.error
-              ? `The ${name} did not finish: ${result.error}`
+              ? `It stopped with an error, so there is nothing to compare: ${result.error}`
               : `${result.matched} of ${result.records} matched, every field compared exactly.`}
-            {own ? ` Your own record ${own.match ? 'matched' : 'did not match'}.` : ''}
+            {own && !result.error ? ` Your own record ${own.match ? 'matched' : 'did not match'}.` : ''}
           </p>
+          {result.changed ? <p className="mt-1 text-sm">The saved code is untouched.</p> : null}
         </div>
       </div>
 
@@ -198,11 +259,12 @@ function Result({ result }: { result: Verification }) {
         </div>
         <dl className="grid gap-x-8 gap-y-3 px-5 py-4 text-sm sm:grid-cols-2">
           <Fact label="COBOL compiler" value={result.cobol_runtime} />
-          <Fact label={`${name} version`} value={result.port_runtime} />
-          <Fact label={`Fingerprint of the ${name} code that ran (SHA-256)`} value={result.code_sha256} wide />
+          <Fact label={`${language} version`} value={result.port_runtime} />
+          <Fact label={`Fingerprint of the ${language} code that ran (SHA-256)`} value={result.code_sha256} wide />
         </dl>
       </Card>
 
+      {result.error ? null : (
       <Card className="overflow-hidden">
         <div className="px-5 py-4">
           <h2 className="font-semibold">What the programs printed</h2>
@@ -222,13 +284,14 @@ function Result({ result }: { result: Verification }) {
                 <dd>{row.input}</dd>
                 <dt className="font-sans text-neutral-500">COBOL</dt>
                 <dd><OutputLine line={row.cobol} diffFields={row.diff_fields} side="cobol" /></dd>
-                <dt className="font-sans text-neutral-500">{name}</dt>
+                <dt className="font-sans text-neutral-500">{language}</dt>
                 <dd><OutputLine line={row.output} diffFields={row.diff_fields} side="port" /></dd>
               </dl>
             </li>
           ))}
         </ul>
       </Card>
+      )}
     </section>
   )
 }

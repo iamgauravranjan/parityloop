@@ -122,11 +122,11 @@ export function reviewJob(
   })
 }
 
-export function verifyCode(jobId: string, target: VerifyTarget, ownRecord?: string): Promise<Verification> {
+export function verifyCode(jobId: string, target: VerifyTarget, ownRecord?: string, code?: string): Promise<Verification> {
   return request(`/api/v1/jobs/${encodeURIComponent(jobId)}/verify`, verificationSchema, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ target, own_record: ownRecord }),
+    body: JSON.stringify({ target, own_record: ownRecord, code }),
   })
 }
 

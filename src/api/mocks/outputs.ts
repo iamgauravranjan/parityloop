@@ -48,6 +48,7 @@ export function mockVerification(parity: Parity, target: VerifyTarget, ownRecord
   return {
     target,
     checked_at: new Date().toISOString(),
+    changed: false,
     code_sha256: '0'.repeat(64),
     cobol_runtime: 'mock COBOL compiler',
     port_runtime: `mock ${target}`,

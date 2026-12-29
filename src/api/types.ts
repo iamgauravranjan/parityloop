@@ -708,6 +708,8 @@ export interface components {
             target: "python" | "java";
             /** @description One extra input record to run after the uploaded ones */
             own_record?: string | null;
+            /** @description A changed copy to run for this check only. It is never saved. */
+            code?: string | null;
         };
         VerifyStep: {
             label: string;
@@ -736,6 +738,8 @@ export interface components {
             target: "python" | "java";
             /** Format: date-time */
             checked_at: string;
+            /** @description True when a changed copy ran instead of the code of the run */
+            changed: boolean;
             code_sha256: string;
             cobol_runtime: string;
             port_runtime: string;

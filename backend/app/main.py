@@ -179,7 +179,8 @@ def verify_job(job_id: str, body: VerifyRequest, person: SignedIn) -> Verificati
     job = open_job(job_id, person)
     if job.status != 'done':
         raise ApiError('INVALID_INPUT', 'Only a finished run can be verified.')
-    return verify(job, run_files(job_id, settings).records(), body.target, body.own_record or None, settings)
+    records = run_files(job_id, settings).records()
+    return verify(job, records, body.target, body.own_record or None, settings, body.code)
 
 
 def check_edit(job_id: str, code: str) -> None:

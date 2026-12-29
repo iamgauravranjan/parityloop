@@ -75,8 +75,8 @@ export function useReviewJob() {
 }
 
 export function useVerify() {
-  return useMutation<Verification, ApiRequestError, { jobId: string; target: VerifyTarget; ownRecord?: string }>({
-    mutationFn: ({ jobId, target, ownRecord }) => verifyCode(jobId, target, ownRecord),
+  return useMutation<Verification, ApiRequestError, { jobId: string; target: VerifyTarget; ownRecord?: string; code?: string }>({
+    mutationFn: ({ jobId, target, ownRecord, code }) => verifyCode(jobId, target, ownRecord, code),
   })
 }
 

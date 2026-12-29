@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import platform
+import re
 import subprocess
 import tempfile
 from dataclasses import replace
@@ -49,6 +50,12 @@ def new_code(job: Job, target: Target) -> str:
     return code
 
 
+def first_compile_error(message: str) -> str:
+    """javac's first complaint as one line, without the server's folders."""
+    found = re.search(r'Ported\.java:(\d+): error: (.+)', message)
+    return f'line {found[1]}: {found[2].strip()}' if found else 'it does not compile.'
+
+
 def check_own_record(record: str, width: int, source: str) -> None:
     if not record.isascii() or not record.isprintable():
         raise ApiError('INVALID_INPUT', 'Your record must be one line of plain ASCII text.')
@@ -60,8 +67,16 @@ def check_own_record(record: str, width: int, source: str) -> None:
         raise ApiError(exc.code, exc.message.replace('Line 1 of the input file', 'Your record')) from exc
 
 
-def verify(job: Job, records: list[str], target: Target, own_record: str | None, settings: Settings) -> Verification:
-    source, code = job.cobol_source or '', new_code(job, target)
+def verify(
+    job: Job,
+    records: list[str],
+    target: Target,
+    own_record: str | None,
+    settings: Settings,
+    changed_code: str | None = None,
+) -> Verification:
+    source, original = job.cobol_source or '', new_code(job, target)
+    code = changed_code or original
     if not records:
         raise ApiError('INVALID_INPUT', 'The test inputs for this run are no longer on the server.')
     if own_record:
@@ -86,7 +101,7 @@ def verify(job: Job, records: list[str], target: Target, own_record: str | None,
         except ApiError as exc:
             if exc.code != 'COMPILE_ERROR':
                 raise
-            port = PortRun([], exc.message)
+            port = PortRun([], first_compile_error(exc.message))
 
     result = compare(records, cobol, port.lines, port.error)
     differing: dict[int, list[str]] = {}
@@ -98,6 +113,7 @@ def verify(job: Job, records: list[str], target: Target, own_record: str | None,
     return Verification(
         target=target,
         checked_at=checked_at,
+        changed=code != original,
         code_sha256=hashlib.sha256(code.encode('utf-8')).hexdigest(),
         cobol_runtime=_version(settings.cobc or 'cobc', '--version'),
         port_runtime=_version(settings.java or 'java', '-version')

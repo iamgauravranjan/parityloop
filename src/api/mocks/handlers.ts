@@ -203,9 +203,9 @@ export const handlers = [
   http.post('*/api/v1/jobs/:jobId/verify', async ({ params, request }) => {
     const parity = fixtures[String(params.jobId)]?.parity
     if (!parity) return HttpResponse.json(notFound, { status: 404 })
-    const body = (await request.json()) as { target: VerifyTarget; own_record?: string }
+    const body = (await request.json()) as { target: VerifyTarget; own_record?: string; code?: string }
     await delay(300)
-    return HttpResponse.json(mockVerification(parity, body.target, body.own_record))
+    return HttpResponse.json({ ...mockVerification(parity, body.target, body.own_record), changed: Boolean(body.code) })
   }),
 
   http.post('*/api/v1/jobs/:jobId/review', async ({ params, request }) => {
