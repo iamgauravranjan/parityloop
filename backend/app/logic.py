@@ -19,7 +19,7 @@ from .models import BoundaryCheck, BranchCheck, LogicReport, RuleCheck, RunOutpu
 from .outputs import build_outputs
 from .parity import Comparison
 from .runners.port import PortRun
-from .traps import EXPLAIN, UNKNOWN, Probe, family, match
+from .traps import Probe, explain, match
 
 COMMON = {Decimal(0), Decimal(1), Decimal(2), Decimal(100)}
 MAX_PYTHON_LINES = 6
@@ -94,7 +94,8 @@ def check_traps(
 
         total = sum(map(len, judged))
         bad = failed(final)
-        does, naive = EXPLAIN.get(family(trap.type), UNKNOWN)
+        text = ' '.join(code[trap.line - 1][:72].split()) if 0 < trap.line <= len(code) else ''
+        does, naive = explain(trap.type, text, probe is not None)
         example = None
         if probe and probe.example and probe.missed is not None:
             where, number = probe.example
@@ -106,7 +107,7 @@ def check_traps(
                 line=trap.line,
                 type=trap.type,
                 severity=trap.severity,
-                code=' '.join(code[trap.line - 1][:72].split()) if 0 < trap.line <= len(code) else '',
+                code=text,
                 cobol_does=does,
                 naive_does=naive,
                 found_by=found_by,  # type: ignore[arg-type]

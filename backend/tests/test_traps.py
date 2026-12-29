@@ -10,7 +10,7 @@ from app.coverage import build_plan, scan_traps
 from app.parity import compare
 from app.pipeline import cobol_outputs, repair_loop
 from app.runners.port import run_port
-from app.traps import EXPLAIN, family, find_probes, match, traps_first, with_scanned
+from app.traps import EXPLAIN, UNKNOWN, explain, family, find_probes, match, traps_first, with_scanned
 
 from .test_api import client, needs_cobc, upload, wait_for
 from .test_logic import NEW, SAMPLES, load
@@ -130,3 +130,16 @@ def test_logic_endpoint_reports_traps():
     assert top['example']['cobol'] != top['example']['missed']
     assert all(t['status'] != 'failed' for t in traps)
     assert len(job['traps']) <= len(traps)
+
+
+@pytest.mark.parametrize(
+    ('code', 'measured', 'expected'),
+    [
+        ('05 IN-OUTSTAND PIC S9(7)V99 SIGN LEADING SEPARATE.', False, EXPLAIN['SIGNED FIELD']),
+        ('05 IN-PAID PIC 9(7)V99.', False, EXPLAIN['SIGN']),
+        ('MOVE A TO B', False, UNKNOWN),
+        ('COMPUTE WS-NET = A - B', True, EXPLAIN['SIGN']),
+    ],
+)
+def test_a_signed_field_is_never_described_as_unsigned(code, measured, expected):
+    assert explain('SIGN', code, measured) == expected

@@ -24,6 +24,7 @@ from google.genai import errors, types
 
 from . import prompts
 from .interface import AIError, Analysis, InputField, Mismatch, Rule, Translation, Trap, Usage
+from .java_layout import readable_java
 
 log = logging.getLogger('parityloop.gemini')
 
@@ -201,7 +202,7 @@ class GeminiModernizer:
         code = data.get('java_code')
         if not isinstance(code, str) or not code.strip():
             raise AIError('GEMINI_UNAVAILABLE', 'Gemini returned no Java code.')
-        return Translation('', usage, clean_code(code))
+        return Translation('', usage, readable_java(clean_code(code)))
 
     def repair_java(
         self,
@@ -216,7 +217,7 @@ class GeminiModernizer:
         code = data.get('java_code')
         if not isinstance(code, str) or not code.strip():
             raise AIError('GEMINI_UNAVAILABLE', 'Gemini returned no Java code.')
-        return Translation('', usage, clean_code(code))
+        return Translation('', usage, readable_java(clean_code(code)))
 
     def one_shot(self, cobol_source: str) -> Translation:
         return self._code(prompts.SYSTEM_BASELINE, prompts.one_shot_prompt(cobol_source))

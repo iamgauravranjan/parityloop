@@ -56,7 +56,7 @@ EXPLAIN: dict[str, tuple[str, str]] = {
         'Keeps the negative number.',
     ),
     'SIGNED FIELD': (
-        'The sign is stored inside the field, often in its last digit.',
+        'The field carries a sign, inside its last digit or as a + or - character of its own.',
         'Reads the text as a plain number, and fails or loses the sign.',
     ),
     'COMP-3': (
@@ -84,6 +84,22 @@ UNKNOWN = (
     'The analysis flagged this line as easy to port wrongly.',
     'A direct translation may give a different value here.',
 )
+
+
+_DECLARED = re.compile(r'\bPIC(?:TURE)?\s+(?:IS\s+)?(S?)', re.IGNORECASE)
+
+
+def explain(kind: str, code: str, measured: bool) -> tuple[str, str]:
+    """What COBOL and a naive port do at a trap. `code` is the trap's own source line."""
+    name = family(kind)
+    if name == 'SIGN' and not measured:
+        # The AI also says SIGN for signed fields, so look at the PIC before saying that it has no S.
+        declared = _DECLARED.search(code)
+        if declared is None:
+            return UNKNOWN
+        if declared[1]:
+            name = 'SIGNED FIELD'
+    return EXPLAIN.get(name, UNKNOWN)
 
 
 def family(kind: str) -> str:

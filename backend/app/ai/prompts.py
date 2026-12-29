@@ -166,6 +166,7 @@ Java port I/O convention:
   default package. No third-party libraries.
 - Use java.math.BigDecimal only for decimal values; never double or float.
 - Compiler: javac --release 21.
+- A person reviews the code: one statement per line, indented by 4 spaces.
 
 CobolDecimal signatures:
 - D(BigDecimal), D(long), D(String) -> BigDecimal

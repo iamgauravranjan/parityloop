@@ -16,6 +16,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .ai.interface import AIError, Analysis, InputField, Mismatch, Modernizer, Rule, Translation, Trap
+from .ai.java_layout import readable_java
 from .config import Settings
 
 log = logging.getLogger('parityloop.cache')
@@ -100,7 +101,7 @@ class CachedModernizer:
     def translate_java(self, cobol_source: str, analysis: Analysis) -> Translation:
         if self.answer.java_code is None:
             raise self.reason
-        return Translation('', java_code=self.answer.java_code)
+        return Translation('', java_code=readable_java(self.answer.java_code))
 
     def repair(self, cobol_source, analysis, previous_code, mismatches: list[Mismatch]) -> Translation:
         raise self.reason
