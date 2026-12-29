@@ -5,6 +5,7 @@ import { isOffline, modelLabel } from '../../api/aiModel'
 import { useSession } from '../../auth/session'
 import type { Job } from '../../api/schemas'
 import { CachedBanner } from '../../components/CachedBanner'
+import { FallbackBanner } from '../../components/FallbackBanner'
 import { ErrorState } from '../../components/ErrorState'
 import { Icon } from '../../components/icons'
 import type { IconName } from '../../components/icons'
@@ -62,7 +63,7 @@ function pipelineSteps(job: Job): Step[] {
   const repairs = Math.max(attempts.length - 1, 0)
   return [
     { label: 'Queued', detail: 'Files checked, waiting for a worker', icon: 'queue', state: state(0) },
-    { label: 'Analyze & translate', detail: 'Gemini reads rules and traps, writes Python', icon: 'spark', state: state(1) },
+    { label: 'Analyze & translate', detail: isOffline(job.model) ? 'Hand-written sample code, not Gemini' : 'Gemini reads rules and traps, writes Python', icon: 'spark', state: state(1) },
     {
       label: 'Compare',
       detail: records ? `${records} records, every field exact` : 'GnuCOBOL vs Python on every record',
@@ -264,6 +265,7 @@ export default function RunPage() {
       </div>
 
       <CachedBanner job={data} />
+      <FallbackBanner job={data} />
 
       <Card className="p-5 sm:p-8">
         <PipelineSteps steps={pipelineSteps(data)} />
@@ -286,8 +288,8 @@ export default function RunPage() {
           />
           {data.error?.error.code.startsWith('GEMINI_') ? (
             <p className="mt-4 text-sm text-neutral-600">
-              There is no cached port of this program to fall back on, so nothing was converted or verified. Your COBOL and
-              input files were accepted.
+              No backup could take over. There is no cached port of this program, and offline practice mode only knows the
+              bundled samples, so nothing was converted or verified. Your COBOL and input files were accepted.
             </p>
           ) : null}
           <UploadAgainLink />

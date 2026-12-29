@@ -157,6 +157,15 @@ class CachedResult(BaseModel):
     message: str
 
 
+class Fallback(BaseModel):
+    """Set when the main Gemini model could not answer and something else wrote the code instead."""
+
+    kind: Literal['backup_model', 'offline']
+    model: str  # what wrote the code
+    code: str  # the error the main model failed with
+    message: str
+
+
 class WorstRecord(BaseModel):
     record: int
     field: str
@@ -198,6 +207,7 @@ class JavaPort(BaseModel):
     generated_parity: Parity | None = None
     attempts: list[Attempt] | None = None
     cached: CachedResult | None = None
+    fallback: Fallback | None = None
     error: ApiErrorBody | None = None  # set when status is error
 
 
@@ -229,6 +239,7 @@ class Job(BaseModel):
     java: JavaPort | None = None
     money_impact: MoneyImpact | None = None
     cached: CachedResult | None = None
+    fallback: Fallback | None = None
     source_files: SourceFiles | None = None
     review: Review | None = None
     error: ApiErrorBody | None = None

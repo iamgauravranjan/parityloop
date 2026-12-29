@@ -24,6 +24,28 @@ const fixtures: Record<string, Job> = {
       message: 'Gemini is overloaded right now.',
     },
   }),
+  j_offline: jobSchema.parse({
+    ...repairSuccess,
+    job_id: 'j_offline',
+    model: 'Offline practice mode (not Gemini)',
+    fallback: {
+      kind: 'offline',
+      model: 'Offline practice mode (not Gemini)',
+      code: 'GEMINI_RATE_LIMIT',
+      message: "Gemini's daily free quota is used up.",
+    },
+  }),
+  j_backup: jobSchema.parse({
+    ...repairSuccess,
+    job_id: 'j_backup',
+    model: 'gemini-3.1-flash-lite',
+    fallback: {
+      kind: 'backup_model',
+      model: 'gemini-3.1-flash-lite',
+      code: 'GEMINI_RATE_LIMIT',
+      message: "Gemini's daily free quota is used up.",
+    },
+  }),
   j_gemini_down: jobSchema.parse({
     job_id: 'j_gemini_down',
     status: 'failed',

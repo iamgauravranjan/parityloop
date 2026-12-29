@@ -4,6 +4,7 @@ import { useJob } from '../api/hooks'
 import { ApiRequestError } from '../api/client'
 import type { Job } from '../api/schemas'
 import { CachedBanner } from './CachedBanner'
+import { FallbackBanner } from './FallbackBanner'
 import { ErrorState } from './ErrorState'
 import { LoadingState } from './LoadingState'
 
@@ -49,6 +50,7 @@ export default function JobGate({ jobId, children }: Props) {
   return (
     <>
       <CachedBanner job={data} />
+      <FallbackBanner job={data} />
       {children(data)}
     </>
   )

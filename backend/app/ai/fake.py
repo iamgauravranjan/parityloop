@@ -68,6 +68,10 @@ def _reference(source: str, name: str = 'reference.py') -> str:
     return reference
 
 
+def can_port(source: str) -> bool:
+    return _code(source) in _references(settings.samples_dir)
+
+
 def _usage(tokens: int) -> Usage:
     return Usage(tokens=tokens, seconds=0.1, cost_usd=Decimal(tokens) * Decimal('0.0000017'))
 

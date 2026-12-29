@@ -3,6 +3,7 @@
 Configured from the environment:
   GEMINI_API_KEY   required
   GEMINI_MODEL     optional, default gemini-3.5-flash-lite
+  GEMINI_BACKUP_MODEL  optional, default gemini-3.1-flash-lite; empty turns the backup off
 """
 
 from __future__ import annotations
@@ -38,6 +39,9 @@ except ImportError:  # pragma: no cover
 DEFAULT_MODEL = 'gemini-3.5-flash-lite'  # its free tier allows more runs a day than gemini-3.8-flash
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 ATTEMPTS = 5  # waits of 2, 4, 8 and 16 seconds: overload (503) often clears within that
+DEFAULT_BACKUP = 'gemini-3.1-flash-lite'  # each model has its own free quota
+ATTEMPTS_WITH_BACKUP = 2  # with another model ready, do not wait long for a busy one
+SWITCH_AFTER = 45.0
 GIVE_UP_AFTER = 150.0  # seconds for one call including retries
 TIMEOUT_MS = 75_000  # an overloaded Gemini can hang until the request times out
 
@@ -56,6 +60,7 @@ PRICES = [
     Price('gemini-3.8-flash', date(2000, 1, 1), Decimal('0.75'), Decimal('3.75')),
     Price('gemini-3.8-flash', date(2027, 1, 1), Decimal('1.50'), Decimal('7.50')),
     Price('gemini-3.5-flash-lite', date(2000, 1, 1), Decimal('0.30'), Decimal('2.50')),
+    Price('gemini-3.1-flash-lite', date(2000, 1, 1), Decimal('0.25'), Decimal('1.50')),
     Price('gemini-4-carbon', date(2000, 1, 1), Decimal('4.00'), Decimal('20.00')),
 ]
 
@@ -97,9 +102,12 @@ class GeminiModernizer:
         client: Any = None,
         model: str | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        backup: str | None = None,
     ) -> None:
         self.model = model or os.environ.get('GEMINI_MODEL') or DEFAULT_MODEL
         self.model_name = self.model
+        self.backup = backup if backup != self.model else None
+        self.switched: AIError | None = None  # why the backup model took over, once it has
         self._sleep = sleep
         if client is None:
             api_key = os.environ.get('GEMINI_API_KEY')
@@ -111,6 +119,26 @@ class GeminiModernizer:
     # -- one JSON call, with retries and error mapping ---------------------------------
 
     def _call(self, system: str, prompt: str, schema: dict) -> tuple[dict, Usage]:
+        if not self.backup or self.switched:
+            return self._call_model(system, prompt, schema, ATTEMPTS, GIVE_UP_AFTER)
+        try:
+            return self._call_model(system, prompt, schema, ATTEMPTS_WITH_BACKUP, SWITCH_AFTER)
+        except AIError as exc:
+            log.warning('%s failed (%s), switching to %s', self.model, exc.message, self.backup)
+            first, self.model = self.model, self.backup
+            try:
+                answer = self._call_model(system, prompt, schema, ATTEMPTS_WITH_BACKUP, SWITCH_AFTER)
+            except AIError as second:
+                log.warning('The backup model failed too: %s', second.message)
+                self.model = first
+                raise exc from second
+            # The rest of this run stays on the backup, so it does not wait for the first model again.
+            self.switched, self.model_name = exc, self.model
+            return answer
+
+    def _call_model(
+        self, system: str, prompt: str, schema: dict, attempts: int, give_up_after: float
+    ) -> tuple[dict, Usage]:
         config = types.GenerateContentConfig(
             system_instruction=system,
             response_mime_type='application/json',
@@ -119,7 +147,7 @@ class GeminiModernizer:
         )
         last_error: AIError | None = None
         first_try = time.monotonic()
-        for attempt in range(1, ATTEMPTS + 1):
+        for attempt in range(1, attempts + 1):
             started = time.monotonic()
             try:
                 response = self._client.models.generate_content(model=self.model, contents=prompt, config=config)
@@ -140,8 +168,10 @@ class GeminiModernizer:
                     if isinstance(data, dict):
                         return data, usage
                     last_error = AIError('GEMINI_UNAVAILABLE', 'Gemini returned JSON of the wrong shape.')
-            out_of_time = time.monotonic() - first_try > GIVE_UP_AFTER
-            if not last_error.retryable or attempt == ATTEMPTS or out_of_time:
+            out_of_time = time.monotonic() - first_try > give_up_after
+            # A used-up quota does not come back in seconds, so go straight to the backup if there is one.
+            switch = last_error.code == 'GEMINI_RATE_LIMIT' and attempts < ATTEMPTS
+            if not last_error.retryable or switch or attempt == attempts or out_of_time:
                 break
             delay = 2.0 * 2 ** (attempt - 1)
             log.warning('Gemini call failed (%s), retrying in %.0fs', last_error.message, delay)

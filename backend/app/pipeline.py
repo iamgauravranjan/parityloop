@@ -9,13 +9,14 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
 
+from .ai import offline_backup
 from .ai.interface import AIError, Analysis, Modernizer
 from .cache import CachedModernizer, load, save_java, save_python
 from .config import Settings
 from .coverage import TestPlan, build_plan, scan_traps
 from .errors import ApiError
 from .logic import build_report
-from .models import ApiErrorBody, Attempt, CachedResult, ErrorDetail, JavaPort, Job, Rule, Trap
+from .models import ApiErrorBody, Attempt, CachedResult, ErrorDetail, Fallback, JavaPort, Job, Rule, Trap
 from .money import money_impact
 from .outputs import build_outputs
 from .parity import MAX_REPORTED, Comparison, compare
@@ -186,29 +187,59 @@ def to_error(exc: Exception) -> ApiErrorBody:
     )
 
 
-def with_cached_fallback(
+@dataclass
+class Rescue:
+    """Who wrote the code when the main Gemini model could not. Both are None on a normal run."""
+
+    cached: CachedResult | None = None
+    fallback: Fallback | None = None
+
+
+def with_rescue(
     source: str,
     modernizer: Modernizer,
     settings: Settings,
     loop: Callable[[Modernizer, int], LoopResult],
     java: bool,
-    failed: CachedResult | None = None,
-) -> tuple[LoopResult, CachedResult | None]:
-    """Runs the loop; when the AI fails, runs it once more with the port it made of this program before.
+    before: Rescue | None = None,
+) -> tuple[LoopResult, Rescue]:
+    """Runs the loop. When Gemini (its backup model included) fails, runs it again with the port Gemini made of
+    this program before, or else in offline practice mode if this is a bundled sample.
 
-    `failed` is set when Gemini already failed in this run, so the Java port does not wait for it to fail again.
+    `before` is what rescued the Python port, so the Java port does not wait for Gemini to fail again.
     """
+    answer = load(source, settings)
+    has_cached = answer is not None and not (java and answer.java_code is None)
+    offline = offline_backup(source)
     try:
-        if failed and (answer := load(source, settings)) and answer.java_code:
-            raise AIError(failed.code, failed.message)  # type: ignore[arg-type]
-        return loop(modernizer, settings.max_attempts), None
+        if before and before.cached and has_cached:
+            raise AIError(before.cached.code, before.cached.message)  # type: ignore[arg-type]
+        if before and before.fallback and before.fallback.kind == 'offline':
+            raise AIError(before.fallback.code, before.fallback.message)  # type: ignore[arg-type]
+        result = loop(modernizer, settings.max_attempts)
+        switched: AIError | None = getattr(modernizer, 'switched', None)
+        if switched is None:
+            return result, Rescue()
+        return result, Rescue(
+            fallback=Fallback(
+                kind='backup_model', model=modernizer.model_name, code=switched.code, message=switched.message
+            )
+        )
     except AIError as exc:
-        answer = load(source, settings)
-        if answer is None or (java and answer.java_code is None):
+        if answer is not None and has_cached:
+            log.warning('Gemini failed (%s), using the port cached on %s', exc.code, answer.saved_at)
+            cached = CachedResult(model=answer.model, saved_at=answer.saved_at, code=exc.code, message=exc.message)
+            return loop(CachedModernizer(answer, exc), 1), Rescue(cached=cached)
+        if offline is None or modernizer.model_name == offline.model_name:
             raise
-        log.warning('Gemini failed (%s), using the port cached on %s', exc.code, answer.saved_at)
-        cached = CachedResult(model=answer.model, saved_at=answer.saved_at, code=exc.code, message=exc.message)
-        return loop(CachedModernizer(answer, exc), 1), cached
+        log.warning('Gemini failed (%s), using offline practice mode', exc.code)
+        fallback = Fallback(kind='offline', model=offline.model_name, code=exc.code, message=exc.message)
+        return loop(offline, settings.max_attempts), Rescue(fallback=fallback)
+
+
+def by_gemini(rescue: Rescue) -> bool:
+    """Only a port Gemini wrote in this run is saved for later."""
+    return rescue.cached is None and (rescue.fallback is None or rescue.fallback.kind == 'backup_model')
 
 
 def make_plan(source: str, records: list[str], expected: list[str], settings: Settings) -> TestPlan | None:
@@ -297,8 +328,8 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
                 probes=plan.traps if plan else None,
             )
 
-        result, cached = with_cached_fallback(source, modernizer, settings, loop, java=False)
-        if cached is None and result.attempts[-1].status == 'passed':
+        result, rescue = with_rescue(source, modernizer, settings, loop, java=False)
+        if by_gemini(rescue) and result.attempts[-1].status == 'passed':
             save_python(source, modernizer, result.analysis, result.final_code, settings)
 
         files.save_outputs(build_outputs(records, expected, result.final_run.lines, result.final_run.error))
@@ -312,10 +343,12 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
             job.parity = result.comparison.parity
             job.generated_parity = result.generated.parity if result.generated else None
             job.attempts = result.attempts
-            job.cached = cached
-            if cached:
-                job.model = cached.model
-            elif result.first:  # a cached port is an already repaired one, so it says nothing about the first try
+            job.cached, job.fallback = rescue.cached, rescue.fallback
+            if rescue.cached or rescue.fallback:
+                job.model = (rescue.cached or rescue.fallback).model  # type: ignore[union-attr]
+            if (
+                rescue.cached is None and result.first
+            ):  # a cached port is an already repaired one, so it says nothing about the first try
                 job.money_impact = money_impact(result.first[0], records)
             if settings.java_target:
                 job.java = JavaPort(status='running')
@@ -331,7 +364,7 @@ def run_job(job_id: str, records: list[str], store: JobStore, modernizer: Modern
         store.update(job_id, fail)
         return
     if settings.java_target:
-        port_to_java(job_id, source, records, expected, result, plan, tests, store, modernizer, settings, cached)
+        port_to_java(job_id, source, records, expected, result, plan, tests, store, modernizer, settings, rescue)
 
 
 def port_to_java(
@@ -345,7 +378,7 @@ def port_to_java(
     store: JobStore,
     modernizer: Modernizer,
     settings: Settings,
-    failed: CachedResult | None = None,
+    before: Rescue | None = None,
 ) -> None:
     """The second target. It runs after the Python result is saved, so a problem here never loses that result."""
     files = run_files(job_id, settings)
@@ -379,8 +412,8 @@ def port_to_java(
                 probes=plan.traps if plan else None,
             )
 
-        result, cached = with_cached_fallback(source, modernizer, settings, loop, java=True, failed=failed)
-        if cached is None and result.attempts[-1].status == 'passed':
+        result, rescue = with_rescue(source, modernizer, settings, loop, java=True, before=before)
+        if by_gemini(rescue) and result.attempts[-1].status == 'passed':
             save_java(source, modernizer, result.final_code, settings)
         files.save_outputs(
             build_outputs(records, expected, python.final_run.lines, python.final_run.error, result.final_run)
@@ -392,7 +425,8 @@ def port_to_java(
             parity=result.comparison.parity,
             generated_parity=result.generated.parity if result.generated else None,
             attempts=result.attempts,
-            cached=cached,
+            cached=rescue.cached,
+            fallback=rescue.fallback,
         )
     except Exception as exc:  # noqa: BLE001 - shown on the Java panel; the Python result stands
         save(status='error', error=to_error(exc))

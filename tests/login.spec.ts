@@ -30,7 +30,7 @@ test('a developer sees only their own runs, an admin sees everyone’s', async (
   await page.goto('/runs')
   await expect(page.getByRole('heading', { name: 'All runs' })).toBeVisible()
   const rows = page.getByRole('table', { name: 'All runs' }).locator('tbody tr')
-  await expect(rows).toHaveCount(5)
+  await expect(rows).toHaveCount(7)
   await page.getByLabel('Started by').selectOption('Ravi')
   await expect(rows).toHaveCount(1)
 

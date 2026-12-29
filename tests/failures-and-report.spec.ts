@@ -10,6 +10,17 @@ test('a Gemini failure with a saved port shows it labelled as cached on every pa
   await expect(banner).toBeVisible()
 })
 
+test('a run that switched to a backup says so on every page', async ({ page }) => {
+  const banner = page.getByRole('status', { name: 'Backup used' })
+  await page.goto('/jobs/j_offline')
+  await expect(banner).toContainText('was not written by Gemini')
+  await expect(banner).toContainText('daily free quota is used up')
+  await page.goto('/jobs/j_offline/parity')
+  await expect(banner).toBeVisible()
+  await page.goto('/jobs/j_backup')
+  await expect(banner).toContainText('Switched to the backup model, gemini-3.1-flash-lite')
+})
+
 test('a Gemini failure without a saved port says nothing was verified', async ({ page }) => {
   await page.goto('/jobs/j_gemini_down')
   await expect(page.getByRole('alert')).toContainText('GEMINI_UNAVAILABLE')

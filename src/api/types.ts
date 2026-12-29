@@ -598,6 +598,16 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @description Set when the main Gemini model could not answer and another Gemini model, or offline practice mode, wrote the code */
+        Fallback: {
+            /** @enum {string} */
+            kind: "backup_model" | "offline";
+            /** @description What wrote the code */
+            model: string;
+            /** @description The error the main model failed with */
+            code: string;
+            message: string;
+        };
         /** @description What the first, unrepaired Python would have got wrong on the uploaded records */
         MoneyImpact: {
             records: number;
@@ -637,6 +647,7 @@ export interface components {
             generated_parity?: components["schemas"]["Parity"];
             attempts?: components["schemas"]["Attempt"][];
             cached?: components["schemas"]["CachedResult"];
+            fallback?: components["schemas"]["Fallback"];
             error?: components["schemas"]["ApiError"];
         };
         Review: {
@@ -710,6 +721,7 @@ export interface components {
             java?: components["schemas"]["JavaPort"];
             money_impact?: components["schemas"]["MoneyImpact"];
             cached?: components["schemas"]["CachedResult"];
+            fallback?: components["schemas"]["Fallback"];
             source_files?: components["schemas"]["SourceFiles"];
             review?: components["schemas"]["Review"];
             error?: components["schemas"]["ApiError"];

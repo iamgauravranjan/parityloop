@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from google.genai import errors
 
-from app.ai import prompts
+from app.ai import get_modernizer, prompts
 from app.ai.gemini import ATTEMPTS, GeminiModernizer, clean_code, cost_of, thinking_for
 from app.ai.interface import AIError, Analysis, Translation, Usage
 from app.config import settings
@@ -285,3 +285,38 @@ def test_flash_lite_has_a_price():
 def test_java_instructions_use_the_java_helper_names():
     assert 'cobol_decimal' not in prompts.JAVA_SYSTEM_PORTER
     assert 'CobolDecimal.compute(value, 2, true, 4, false)' in prompts.JAVA_SYSTEM_PORTER
+
+
+CODE = {'python_code': 'def run(records):\n    return []\n'}
+QUOTA = errors.ClientError(429, {'error': {'code': 429, 'message': 'quota', 'status': 'RESOURCE_EXHAUSTED'}})
+BUSY = errors.ServerError(503, {'error': {'code': 503, 'message': 'overloaded', 'status': 'UNAVAILABLE'}})
+
+
+@pytest.mark.parametrize(('failures', 'tries'), [([QUOTA], 1), ([BUSY, BUSY], 2)])
+def test_backup_model_takes_over_and_stays(failures, tries):
+    client = ScriptedClient(*failures, reply(CODE), reply(CODE))
+    m = GeminiModernizer(client=client, model='main', sleep=lambda _s: None, backup='spare')
+    m.one_shot('X')
+    m.one_shot('X')
+    assert [c.model for c in client.calls] == ['main'] * tries + ['spare', 'spare']
+    assert m.model_name == 'spare' and m.switched is not None
+
+
+def test_when_both_models_fail_the_first_reason_is_reported():
+    client = ScriptedClient(QUOTA, BUSY, BUSY)
+    m = GeminiModernizer(client=client, model='main', sleep=lambda _s: None, backup='spare')
+    with pytest.raises(AIError) as caught:
+        m.one_shot('X')
+    assert caught.value.code == 'GEMINI_RATE_LIMIT'
+    assert m.model_name == 'main' and m.switched is None
+
+
+def test_only_runs_get_a_backup_model(monkeypatch):
+    monkeypatch.setenv('PARITYLOOP_AI', 'auto')
+    monkeypatch.setenv('GEMINI_API_KEY', 'not-a-real-key')
+    monkeypatch.setenv('GEMINI_MODEL', 'main')
+    monkeypatch.delenv('GEMINI_BACKUP_MODEL', raising=False)
+    assert get_modernizer(with_backup=True).backup == 'gemini-3.1-flash-lite'
+    assert get_modernizer().backup is None  # the evaluation measures one model
+    monkeypatch.setenv('GEMINI_BACKUP_MODEL', '')
+    assert get_modernizer(with_backup=True).backup is None

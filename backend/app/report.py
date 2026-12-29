@@ -37,6 +37,10 @@ def build_report(job: Job, outputs: RunOutputs | None, logic: LogicReport | None
         'generated_at': datetime.now(UTC).isoformat(timespec='seconds').replace('+00:00', 'Z'),
         'run': {'job_id': job.job_id, 'started_at': job.created_at, 'started_by': job.created_by, 'model': job.model},
         'cached': job.cached.model_dump() if job.cached else None,
+        'fallback': {
+            'python': job.fallback.model_dump() if job.fallback else None,
+            'java': java.fallback.model_dump() if java and java.fallback else None,
+        },
         'program': {
             'file': files.cobol_name if files else None,
             'sha256': files.cobol_sha256 if files else _sha(job.cobol_source),
@@ -131,6 +135,14 @@ def render_html(r: dict[str, Any]) -> str:
             f'<p class="s w">CACHED: no live Gemini answer in this run ({_cell(cached["message"])}) '
             f'The port was saved on {_cell(cached["saved_at"])} and was run again on these inputs.</p>'
         )
+    for language, fallback in r['fallback'].items():
+        if fallback:
+            who = (
+                'OFFLINE PRACTICE MODE, not Gemini: hand-written sample code'
+                if fallback['kind'] == 'offline'
+                else f'BACKUP MODEL {_cell(fallback["model"])}'
+            )
+            parts.append(f'<p class="s w">{language.title()} by {who}. Reason: {_cell(fallback["message"])}</p>')
     summary = [
         ['Program', r['program']['file']],
         ['Program SHA-256', r['program']['sha256']],

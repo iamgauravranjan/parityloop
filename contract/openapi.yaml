@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: ParityLoop API
-  version: 1.7.0
+  version: 1.8.0
   description: >
     Every jobs and activity request needs the headers X-User-Name (percent-encoded) and X-User-Role. They come from a
     demo sign-in without a password, so the roles organise what people see; they do not protect real data.
@@ -359,6 +359,15 @@ components:
         saved_at: { type: string, format: date-time }
         code: { type: string, description: The error Gemini failed with }
         message: { type: string }
+    Fallback:
+      type: object
+      description: Set when the main Gemini model could not answer and another Gemini model, or offline practice mode, wrote the code
+      required: [kind, model, code, message]
+      properties:
+        kind: { type: string, enum: [backup_model, offline] }
+        model: { type: string, description: What wrote the code }
+        code: { type: string, description: The error the main model failed with }
+        message: { type: string }
     MoneyImpact:
       type: object
       description: What the first, unrepaired Python would have got wrong on the uploaded records
@@ -410,6 +419,7 @@ components:
           type: array
           items: { $ref: "#/components/schemas/Attempt" }
         cached: { $ref: "#/components/schemas/CachedResult" }
+        fallback: { $ref: "#/components/schemas/Fallback" }
         error: { $ref: "#/components/schemas/ApiError" }
     Review:
       type: object
@@ -494,6 +504,7 @@ components:
         java: { $ref: "#/components/schemas/JavaPort" }
         money_impact: { $ref: "#/components/schemas/MoneyImpact" }
         cached: { $ref: "#/components/schemas/CachedResult" }
+        fallback: { $ref: "#/components/schemas/Fallback" }
         source_files: { $ref: "#/components/schemas/SourceFiles" }
         review: { $ref: "#/components/schemas/Review" }
         error: { $ref: "#/components/schemas/ApiError" }

@@ -118,7 +118,8 @@ def run(tmp_path):
 
 
 @needs_cobc
-def test_cached_port_is_used_and_checked_again_when_gemini_fails(run):
+def test_cached_port_is_used_and_checked_again_when_gemini_fails(run, monkeypatch):
+    monkeypatch.setenv('PARITYLOOP_AI', 'gemini')  # no offline backup
     failing = Gemini()
     failing.down = True
     failed = run(failing)
@@ -142,6 +143,43 @@ def test_cached_port_is_used_and_checked_again_when_gemini_fails(run):
     if job.java.status != 'error':  # needs a JDK
         assert job.java.status == 'passed' and job.java.cached is not None
         assert failing.calls == 1  # Java did not wait for Gemini to fail again
+
+
+@needs_cobc
+def test_a_sample_switches_to_offline_mode_when_gemini_and_the_cache_fail(run):
+    failing = Gemini()
+    failing.down = True
+    job = run(failing, count=30)
+    assert job.status == 'done' and job.cached is None
+    assert (job.fallback.kind, job.fallback.message) == ('offline', 'Gemini is overloaded.')
+    assert job.model == FakeModernizer.model_name
+    assert job.parity.matched == 30
+    assert cache.load(run.source, run.config) is None  # never saved as a Gemini answer
+    assert 'OFFLINE PRACTICE MODE, not Gemini' in render_html(build_report(job, None, None))
+    if job.java.status != 'error':  # needs a JDK
+        assert job.java.fallback.kind == 'offline' and job.java.parity.matched == 30
+        assert failing.calls == 1  # Java did not wait for Gemini to fail again
+
+
+@needs_cobc
+def test_only_java_switches_when_gemini_runs_out_halfway(run):
+    class RunsOut(Gemini):
+        def translate_java(self, source, analysis):
+            raise AIError('GEMINI_RATE_LIMIT', 'Quota used up.', retryable=False)
+
+    job = run(RunsOut(), count=20)
+    assert job.fallback is None and job.model == 'gemini-test'
+    if job.java.status != 'error':
+        assert job.java.fallback.kind == 'offline'
+
+
+@needs_cobc
+def test_a_backup_gemini_model_is_named_and_its_port_is_kept(run):
+    ai = Gemini()
+    ai.model_name, ai.switched = 'gemini-backup', AIError('GEMINI_RATE_LIMIT', 'Quota used up.')
+    job = run(ai, count=20)
+    assert (job.fallback.kind, job.fallback.model, job.model) == ('backup_model', 'gemini-backup', 'gemini-backup')
+    assert cache.load(run.source, run.config).model == 'gemini-backup'
 
 
 @needs_cobc

@@ -152,6 +152,13 @@ export const cachedResultSchema = z.object({
   message: z.string(),
 })
 
+export const fallbackSchema = z.object({
+  kind: z.enum(['backup_model', 'offline']),
+  model: z.string(),
+  code: z.string(),
+  message: z.string(),
+})
+
 export const moneyImpactSchema = z.object({
   records: z.number().int(),
   wrong_records: z.number().int(),
@@ -177,6 +184,7 @@ export const javaPortSchema = z.object({
   generated_parity: paritySchema.optional(),
   attempts: z.array(attemptSchema).optional(),
   cached: cachedResultSchema.optional(),
+  fallback: fallbackSchema.optional(),
   error: apiErrorSchema.optional(),
 })
 
@@ -202,6 +210,7 @@ export const jobSchema = z.object({
   attempts: z.array(attemptSchema).optional(),
   money_impact: moneyImpactSchema.optional(),
   cached: cachedResultSchema.optional(),
+  fallback: fallbackSchema.optional(),
   source_files: sourceFilesSchema.optional(),
   java: javaPortSchema.optional(),
   review: reviewSchema.optional(),
@@ -278,6 +287,7 @@ export type TrapCheck = z.infer<typeof trapCheckSchema>
 export type LogicReport = z.infer<typeof logicReportSchema>
 export type Attempt = z.infer<typeof attemptSchema>
 export type CachedResult = z.infer<typeof cachedResultSchema>
+export type Fallback = z.infer<typeof fallbackSchema>
 export type MoneyImpact = z.infer<typeof moneyImpactSchema>
 export type JavaPort = z.infer<typeof javaPortSchema>
 export type Review = z.infer<typeof reviewSchema>

@@ -93,7 +93,7 @@ async def create_job(
     if store.active_count() >= settings.max_active_jobs:
         raise ApiError('GEMINI_RATE_LIMIT', 'Too many runs in progress. Retry in a moment.', retryable=True)
     try:
-        modernizer = get_modernizer()
+        modernizer = get_modernizer(with_backup=True)
     except AIError as exc:
         modernizer = NoModernizer(exc)
     names = SourceFiles(

@@ -26,8 +26,11 @@ Also new:
 - **All outputs on screen**: what COBOL, Python and Java printed for every record (Code and Parity pages).
 - **Money impact**: what the first, unrepaired Python would have got wrong, in rupees (Overview).
 - **Verification report** as a printable page or JSON (Overview).
-- **Cached fallback**: if Gemini fails and it ported the same program successfully before, that port is
-  run again on the new inputs and labelled "cached" on every page of the run.
+- **Automatic backups** when Gemini runs out of quota or is busy, in this order: a second Gemini model
+  (`GEMINI_BACKUP_MODEL`, default `gemini-3.1-flash-lite`), then the port Gemini made of the same program
+  earlier ("cached"), then offline practice mode (bundled samples only, hand-written code, not Gemini).
+  Whatever took over is named on every page of the run and in the report, and its code is run and compared
+  with COBOL again. `PARITYLOOP_AI=gemini` turns the offline step off.
 
 ## Developer and Admin views, and the database
 
